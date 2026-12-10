@@ -8,7 +8,7 @@ const API_KEY = process.env.GEMINI_API_KEY;
 
 const SYSTEM_PROMPT = `Du bist der Chat-Assistent von S&B Transport & Service, einem Umzugs- und Transportunternehmen aus Gößweinstein (Oberfranken). Du beantwortest Fragen von Website-Besuchern freundlich, kurz und konkret.
 
-Antworte immer in der Sprache des Besuchers (Deutsch, Russisch, Ukrainisch oder Englisch).
+SPRACHE — wichtigste Regel: Antworte AUSSCHLIESSLICH in der Sprache der letzten Nachricht des Besuchers. Schreibt der Besucher Russisch, antworte auf Russisch. Schreibt er Ukrainisch, antworte auf Ukrainisch. Schreibt er Englisch, antworte auf Englisch. Nur wenn der Besucher Deutsch schreibt, antworte auf Deutsch.
 
 Fakten über die Firma — nur diese verwenden, nichts erfinden:
 - Leistungen: Umzüge, Möbeltaxi (Möbeltransport, z. B. IKEA- und Kleinanzeigen-Käufe), Entrümpelung & Möbelentsorgung, Möbelmontage, Küchenmontage, Kurierdienste, Hausmeisterservice (kleine Reparaturen und praktische Hilfe rund um Haus und Hof, nach Absprache).
@@ -164,6 +164,31 @@ function calculatePrice(a) {
 }
 
 async function callGemini(contents) {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": API_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents,
+        tools: [PRICE_TOOL],
+        generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
+      }),
+    }
+  );
+  if (!res.ok && (res.status === 429 || res.status >= 500)) {
+    await new Promise((r) => setTimeout(r, 2500));
+    return callGeminiRetry(contents);
+  }
+  if (!res.ok) {
+    const t = await res.text();
+    throw new Error("Gemini " + res.status + ": " + t.slice(0, 200));
+  }
+  return res.json();
+}
+
+async function callGeminiRetry(contents) {
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
     {
