@@ -70,7 +70,7 @@ const PRICE_TOOL = {
           },
           distance: {
             type: "STRING",
-            enum: ["stadt", "15-30", "30-50", "50-100", "100-200", "ueber-200"],
+            enum: ["stadt", "15-30", "30-50", "50-100", "100-200", "200-400", "ueber-400"],
             description: "Entfernung in km: stadt = innerhalb einer Stadt bis 15 km. Für Fernumzüge die passende Fern-Stufe wählen.",
           },
           montage: {
@@ -96,8 +96,8 @@ function calculatePrice(a) {
   if (a.service === "moebeltaxi") {
     const hoursMap = { "1": [2, 2], "2-3": [2, 2.5], "4-5": [2.5, 3.5], "mehr": [3.5, 5] };
     const h = hoursMap[a.items] || [2, 2.5];
-    const fernKmT = { "50-100": 75, "100-200": 150, "ueber-200": 250 }[dist] || 0;
-    const travelHT = fernKmT ? Math.round((2 * fernKmT / 60) * 10) / 10 : 0;
+    const fernKmT = { "50-100": 75, "100-200": 150, "200-400": 300, "ueber-400": 500 }[dist] || 0;
+    const travelHT = fernKmT ? Math.round((2 * fernKmT / 80) * 10) / 10 : 0;
     const lo = h[0] + floors * 0.25 + travelHT;
     const hi = h[1] + floors * 0.25 + travelHT;
     return {
@@ -118,7 +118,7 @@ function calculatePrice(a) {
     const rate = crew === 3 ? 130 : 100;
     const loadRate = crew === 3 ? 8.5 : 6;
     const trips = Math.max(1, Math.ceil(vol / 15));
-    const tripTime = { stadt: 0.6, "15-30": 0.8, "30-50": 1.0, "50-100": 1.4, "100-200": 1.6, "ueber-200": 1.8 }[dist] || 0.6;
+    const tripTime = { stadt: 0.6, "15-30": 0.8, "30-50": 1.0, "50-100": 1.4, "100-200": 1.6, "200-400": 1.8, "ueber-400": 2.0 }[dist] || 0.6;
     let hours = (vol / loadRate) * (1 + floors * 0.1) + trips * tripTime;
     hours = Math.max(2, hours);
     const workLo = hours * 0.85 * rate;
@@ -151,8 +151,8 @@ function calculatePrice(a) {
   let hi = base[1] * (1 + floors * 0.1);
   if (a.montage === "schrank_bett") { lo += 1; hi += 1.5; }
   if (a.montage === "kueche") { lo += 3; hi += 5; }
-  const fernKm = { "50-100": 75, "100-200": 150, "ueber-200": 250 }[dist] || 0;
-  const travelH = fernKm ? Math.round((2 * fernKm / 60) * 10) / 10 : 0;
+  const fernKm = { "50-100": 75, "100-200": 150, "200-400": 300, "ueber-400": 500 }[dist] || 0;
+  const travelH = fernKm ? Math.round((2 * fernKm / 80) * 10) / 10 : 0;
   lo += travelH; hi += travelH;
   return {
     service: "Umzug",
