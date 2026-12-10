@@ -240,7 +240,7 @@ exports.handler = async (event) => {
       parts.push({ text: txt || "Bitte schätze anhand der Fotos das Volumen und den Preis." });
       const isLast = m === incoming[incoming.length - 1];
       if (isLast && m.role !== "assistant" && Array.isArray(m.images)) {
-        for (const img of m.images.slice(0, 3)) {
+        for (const img of m.images.slice(0, 8)) {
           if (img && typeof img.data === "string" && img.data.length < 2000000 && /^image\/(jpeg|png|webp)$/.test(img.mimeType || "")) {
             parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
           }
