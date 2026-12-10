@@ -266,7 +266,6 @@
 
             <div class="hidden md:flex items-center space-x-6">
                 <a href="ru.html#about" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">О нас</a>
-                <a href="ru.html#rechner" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Узнать цену</a>
                 <a href="ru.html#leistungen" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Услуги</a>
                 <a href="portfolio-ru.html" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Портфолио</a>
                 <a href="ru.html#bewertungen" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Отзывы</a>
@@ -298,7 +297,6 @@
 
         <div id="mobile-menu" class="hidden md:hidden bg-white border-b border-slate-200 px-4 pt-2 pb-4 space-y-2">
             <a href="ru.html#about" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">О нас</a>
-            <a href="ru.html#rechner" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">Узнать цену</a>
             <a href="ru.html#leistungen" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">Услуги</a>
             <a href="portfolio-ru.html" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">Портфолио</a>
             <a href="ru.html#bewertungen" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">Отзывы</a>
@@ -351,39 +349,48 @@
                     </div>
                 </div>
 
-                <!-- Форма расчета -->
-                <div id="rechner" class="lg:col-span-5 bg-white text-slate-800 p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-2xl">
-                    <div class="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
+                <!-- Preisrechner -->
+                <div id="preisrechner" class="lg:col-span-5 bg-white text-slate-800 p-5 sm:p-7 rounded-2xl border border-slate-200 shadow-2xl scroll-mt-24">
+                    <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
                         <div>
-                            <h3 class="font-bold text-xl text-slate-900">Рассчитать перевозку</h3>
-                            <p class="text-xs text-blue-600 font-bold">Из точки А в точку Б</p>
+                            <h3 class="font-bold text-lg sm:text-xl text-slate-900">Сколько стоит переезд в Нюрнберге?</h3>
+                            <p class="text-xs text-blue-600 font-bold">Честная вилка цены за 30 секунд — по нашим часовым ставкам, без скрытых доплат.</p>
                         </div>
-                        <span class="bg-emerald-100 text-emerald-600 p-2.5 rounded-xl"><i class="fa-brands fa-whatsapp text-2xl"></i></span>
+                        <span class="bg-blue-100 text-blue-600 p-2.5 rounded-xl"><i class="fa-solid fa-calculator text-2xl"></i></span>
                     </div>
-                    <form onsubmit="sendWhatsApp(event)" class="space-y-4">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                                <i class="fa-solid fa-circle-dot text-blue-600 mr-1"></i> Откуда (Адрес погрузки / Точка А):
-                            </label>
-                            <input type="text" id="from-address" required placeholder="напр. IKEA Fürth или Nürnberger Str. 1" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                                <i class="fa-solid fa-location-dot text-emerald-600 mr-1"></i> Куда (Адрес выгрузки / Точка Б):
-                            </label>
-                            <input type="text" id="to-address" required placeholder="напр. Gößweinstein, Hauptstr. 10" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                                <i class="fa-solid fa-boxes-packing mr-1 text-amber-500"></i> Что нужно перевезти?
-                            </label>
-                            <textarea id="cargo-desc" rows="3" required placeholder="напр. 3-местный диван, 1 стол, 4 стула, 10 коробок..." class="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white"></textarea>
-                        </div>
-                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 rounded-xl transition shadow-md flex items-center justify-center space-x-2 text-base cursor-pointer">
-                            <i class="fa-brands fa-whatsapp text-xl"></i>
-                            <span>Отправить запрос в WhatsApp</span>
-                        </button>
-                    </form>
+                    <div id="sb-svc" class="flex flex-wrap gap-2"></div>
+                <div id="sb-umzug">
+                    <p class="text-sm font-bold text-slate-800 mt-4 mb-2">Размер квартиры</p>
+                    <div id="sb-size" class="flex flex-wrap gap-2"></div>
+                    <p class="text-sm font-bold text-slate-800 mt-4 mb-2">Сборка мебели / кухни</p>
+                    <div id="sb-mont" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div id="sb-taxi" style="display:none">
+                    <p class="text-sm font-bold text-slate-800 mt-4 mb-2">Сколько предметов везём?</p>
+                    <div id="sb-items" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div id="sb-entr" style="display:none">
+                    <p class="text-sm font-bold text-slate-800 mt-4 mb-2">Что нужно вывезти?</p>
+                    <div id="sb-obj" class="flex flex-wrap gap-2"></div>
+                    <p class="text-sm font-bold text-slate-800 mt-4 mb-2">Насколько всё заполнено?</p>
+                    <div id="sb-fill" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div id="sb-team-wrap">
+                    <p class="text-sm font-bold text-slate-800 mt-4 mb-2">Команда</p>
+                    <div id="sb-team" class="flex flex-wrap gap-2"></div>
+                </div>
+                <p class="text-sm font-bold text-slate-800 mt-4 mb-2">Этажи без лифта (суммарно обе стороны)</p>
+                <div id="sb-floors" class="flex flex-wrap gap-2"></div>
+                <p id="sb-dist-label" class="text-sm font-bold text-slate-800 mt-4 mb-2">Расстояние между адресами</p>
+                <div id="sb-dist" class="flex flex-wrap gap-2"></div>
+                <div class="mt-5 bg-slate-900 rounded-2xl p-5 sm:p-6 text-white">
+                    <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Ваша оценка</p>
+                    <p id="sb-price" class="text-3xl sm:text-4xl font-black mt-1">–</p>
+                    <p id="sb-break" class="text-sm text-slate-300 mt-2 leading-relaxed"></p>
+                    <p id="sb-disposal" class="text-sm text-amber-300 mt-2" style="display:none"></p>
+                    <p class="text-xs text-slate-400 mt-3 leading-relaxed">Необязательная оценка по нашим часовым ставкам. Все цены конечные, чек на месте. Точную фиксированную цену вы получите после фото в WhatsApp.</p>
+                    <a id="sb-wa" href="https://wa.me/4917641482060" target="_blank" rel="noopener" class="inline-block mt-4 bg-green-500 hover:bg-green-600 text-white font-bold rounded-xl px-5 py-3 transition">Отправить расчёт в WhatsApp</a>
+                </div>
                 </div>
 
             </div>
@@ -574,50 +581,7 @@
         <!-- FAQ SECTION -->
 
     <!-- PRICE CALCULATOR -->
-    <section id="preisrechner" class="py-16 bg-slate-50 border-t border-slate-200">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center max-w-3xl mx-auto mb-10">
-                <span class="text-blue-600 font-bold text-xs uppercase tracking-wider">Калькулятор цен</span>
-                <h2 class="text-3xl font-black text-slate-900 tracking-tight mt-1">Сколько стоит переезд в Нюрнберге?</h2>
-                <p class="mt-2 text-slate-600 text-sm sm:text-base">Честная вилка цены за 30 секунд — по нашим часовым ставкам, без скрытых доплат.</p>
-            </div>
-            <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-8">
-                <div id="sb-svc" class="flex flex-wrap gap-2"></div>
-                <div id="sb-umzug">
-                    <p class="text-sm font-bold text-slate-800 mt-6 mb-2">Размер квартиры</p>
-                    <div id="sb-size" class="flex flex-wrap gap-2"></div>
-                    <p class="text-sm font-bold text-slate-800 mt-6 mb-2">Сборка мебели / кухни</p>
-                    <div id="sb-mont" class="flex flex-wrap gap-2"></div>
-                </div>
-                <div id="sb-taxi" style="display:none">
-                    <p class="text-sm font-bold text-slate-800 mt-6 mb-2">Сколько предметов везём?</p>
-                    <div id="sb-items" class="flex flex-wrap gap-2"></div>
-                </div>
-                <div id="sb-entr" style="display:none">
-                    <p class="text-sm font-bold text-slate-800 mt-6 mb-2">Что нужно вывезти?</p>
-                    <div id="sb-obj" class="flex flex-wrap gap-2"></div>
-                    <p class="text-sm font-bold text-slate-800 mt-6 mb-2">Насколько всё заполнено?</p>
-                    <div id="sb-fill" class="flex flex-wrap gap-2"></div>
-                </div>
-                <div id="sb-team-wrap">
-                    <p class="text-sm font-bold text-slate-800 mt-6 mb-2">Команда</p>
-                    <div id="sb-team" class="flex flex-wrap gap-2"></div>
-                </div>
-                <p class="text-sm font-bold text-slate-800 mt-6 mb-2">Этажи без лифта (суммарно обе стороны)</p>
-                <div id="sb-floors" class="flex flex-wrap gap-2"></div>
-                <p id="sb-dist-label" class="text-sm font-bold text-slate-800 mt-6 mb-2">Расстояние между адресами</p>
-                <div id="sb-dist" class="flex flex-wrap gap-2"></div>
-                <div class="mt-8 bg-slate-900 rounded-2xl p-5 sm:p-6 text-white">
-                    <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Ваша оценка</p>
-                    <p id="sb-price" class="text-3xl sm:text-4xl font-black mt-1">–</p>
-                    <p id="sb-break" class="text-sm text-slate-300 mt-2 leading-relaxed"></p>
-                    <p id="sb-disposal" class="text-sm text-amber-300 mt-2" style="display:none"></p>
-                    <p class="text-xs text-slate-400 mt-3 leading-relaxed">Необязательная оценка по нашим часовым ставкам. Все цены конечные, чек на месте. Точную фиксированную цену вы получите после фото в WhatsApp.</p>
-                    <a id="sb-wa" href="https://wa.me/4917641482060" target="_blank" rel="noopener" class="inline-block mt-4 bg-green-500 hover:bg-green-600 text-white font-bold rounded-xl px-5 py-3 transition">Отправить расчёт в WhatsApp</a>
-                </div>
-            </div>
-        </div>
-    </section>
+
 <script>window.SBCALC_LANG='ru';</script>
 
 <script>
@@ -881,20 +845,6 @@ render();
 
     <!-- JavaScript -->
     <script>
-        function sendWhatsApp(event) {
-            event.preventDefault();
-            const from = document.getElementById('from-address').value.trim();
-            const to = document.getElementById('to-address').value.trim();
-            const desc = document.getElementById('cargo-desc').value.trim();
-
-            let text = "Здравствуйте! У меня есть запрос на перевозку:%0a%0a";
-            text += "📍 *Откуда (Точка А):* " + encodeURIComponent(from) + "%0a";
-            text += "🏁 *Куда (Точка Б):* " + encodeURIComponent(to) + "%0a";
-            text += "📦 *Мебель / Груз:* " + encodeURIComponent(desc);
-
-            const phone = "4917641482060";
-            window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
-        }
 
         function openModal(id) {
             document.getElementById(id).classList.remove('hidden');
@@ -919,5 +869,9 @@ render();
             });
         }
     </script>
+
+    <a href="#preisrechner" class="lg:hidden fixed bottom-4 right-4 z-50 bg-blue-600 hover:bg-blue-500 text-white font-bold px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2 text-base">
+        <i class="fa-solid fa-calculator"></i><span>Рассчитать цену</span>
+    </a>
 </body>
 </html>

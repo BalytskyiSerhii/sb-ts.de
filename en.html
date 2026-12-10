@@ -264,7 +264,6 @@
 
             <nav class="hidden md:flex items-center space-x-6">
                 <a href="#about" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">About Us</a>
-                <a href="#rechner" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Get Quote</a>
                 <a href="#leistungen" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Services</a>
                 <a href="portfolio-en.html" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Portfolio</a>
                 <a href="#bewertungen" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Reviews</a>
@@ -293,7 +292,6 @@
 
         <div id="mobile-menu" class="hidden md:hidden bg-white border-b border-slate-200 px-4 pt-2 pb-4 space-y-2">
             <a href="#about" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">About Us</a>
-            <a href="#rechner" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">Get Quote</a>
             <a href="#leistungen" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">Services</a>
             <a href="portfolio-en.html" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">Portfolio</a>
             <a href="#bewertungen" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">Reviews</a>
@@ -346,39 +344,48 @@
                     </div>
                 </div>
 
-                <!-- Quote Form -->
-                <div id="rechner" class="lg:col-span-5 bg-white text-slate-800 p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-2xl">
-                    <div class="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
+                <!-- Preisrechner -->
+                <div id="preisrechner" class="lg:col-span-5 bg-white text-slate-800 p-5 sm:p-7 rounded-2xl border border-slate-200 shadow-2xl scroll-mt-24">
+                    <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
                         <div>
-                            <h3 class="font-bold text-xl text-slate-900">Request a Transport Quote</h3>
-                            <p class="text-xs text-blue-600 font-bold">From Point A to Point B</p>
+                            <h3 class="font-bold text-lg sm:text-xl text-slate-900">What does your move in Nuremberg cost?</h3>
+                            <p class="text-xs text-blue-600 font-bold">An honest price range in 30 seconds – based on our hourly rates, no hidden costs.</p>
                         </div>
-                        <span class="bg-emerald-100 text-emerald-600 p-2.5 rounded-xl"><i class="fa-brands fa-whatsapp text-2xl"></i></span>
+                        <span class="bg-blue-100 text-blue-600 p-2.5 rounded-xl"><i class="fa-solid fa-calculator text-2xl"></i></span>
                     </div>
-                    <form onsubmit="sendWhatsApp(event)" class="space-y-4">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                                <i class="fa-solid fa-circle-dot text-blue-600 mr-1"></i> From (Pickup address / Point A):
-                            </label>
-                            <input type="text" id="from-address" required placeholder="e.g., IKEA Fürth or Main St. 1" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                                <i class="fa-solid fa-location-dot text-emerald-600 mr-1"></i> To (Delivery address / Point B):
-                            </label>
-                            <input type="text" id="to-address" required placeholder="e.g., Gößweinstein, Church sq. 5" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                                <i class="fa-solid fa-boxes-packing mr-1 text-amber-500"></i> What needs to be transported?
-                            </label>
-                            <textarea id="cargo-desc" rows="3" required placeholder="e.g., 3-seater sofa, 1 table, 4 chairs, 10 boxes..." class="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white"></textarea>
-                        </div>
-                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 rounded-xl transition shadow-md flex items-center justify-center space-x-2 text-base cursor-pointer">
-                            <i class="fa-brands fa-whatsapp text-xl"></i>
-                            <span>Inquire via WhatsApp</span>
-                        </button>
-                    </form>
+                    <div id="sb-svc" class="flex flex-wrap gap-2"></div>
+                <div id="sb-umzug">
+                    <p class="text-sm font-bold text-slate-800 mt-4 mb-2">Apartment size</p>
+                    <div id="sb-size" class="flex flex-wrap gap-2"></div>
+                    <p class="text-sm font-bold text-slate-800 mt-4 mb-2">Furniture / kitchen assembly</p>
+                    <div id="sb-mont" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div id="sb-taxi" style="display:none">
+                    <p class="text-sm font-bold text-slate-800 mt-4 mb-2">How many items?</p>
+                    <div id="sb-items" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div id="sb-entr" style="display:none">
+                    <p class="text-sm font-bold text-slate-800 mt-4 mb-2">What needs clearing?</p>
+                    <div id="sb-obj" class="flex flex-wrap gap-2"></div>
+                    <p class="text-sm font-bold text-slate-800 mt-4 mb-2">How full is it?</p>
+                    <div id="sb-fill" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div id="sb-team-wrap">
+                    <p class="text-sm font-bold text-slate-800 mt-4 mb-2">Team</p>
+                    <div id="sb-team" class="flex flex-wrap gap-2"></div>
+                </div>
+                <p class="text-sm font-bold text-slate-800 mt-4 mb-2">Floors without a lift (both addresses combined)</p>
+                <div id="sb-floors" class="flex flex-wrap gap-2"></div>
+                <p id="sb-dist-label" class="text-sm font-bold text-slate-800 mt-4 mb-2">Distance between addresses</p>
+                <div id="sb-dist" class="flex flex-wrap gap-2"></div>
+                <div class="mt-5 bg-slate-900 rounded-2xl p-5 sm:p-6 text-white">
+                    <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Your estimate</p>
+                    <p id="sb-price" class="text-3xl sm:text-4xl font-black mt-1">–</p>
+                    <p id="sb-break" class="text-sm text-slate-300 mt-2 leading-relaxed"></p>
+                    <p id="sb-disposal" class="text-sm text-amber-300 mt-2" style="display:none"></p>
+                    <p class="text-xs text-slate-400 mt-3 leading-relaxed">Non-binding estimate based on our hourly rates. All prices are final, with a receipt on site. You get a binding fixed price after sending photos on WhatsApp.</p>
+                    <a id="sb-wa" href="https://wa.me/4917641482060" target="_blank" rel="noopener" class="inline-block mt-4 bg-green-500 hover:bg-green-600 text-white font-bold rounded-xl px-5 py-3 transition">Send estimate via WhatsApp</a>
+                </div>
                 </div>
 
             </div>
@@ -537,50 +544,7 @@
         <!-- FAQ SECTION -->
 
     <!-- PRICE CALCULATOR -->
-    <section id="preisrechner" class="py-16 bg-slate-50 border-t border-slate-200">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center max-w-3xl mx-auto mb-10">
-                <span class="text-blue-600 font-bold text-xs uppercase tracking-wider">Price calculator</span>
-                <h2 class="text-3xl font-black text-slate-900 tracking-tight mt-1">What does your move in Nuremberg cost?</h2>
-                <p class="mt-2 text-slate-600 text-sm sm:text-base">An honest price range in 30 seconds – based on our hourly rates, no hidden costs.</p>
-            </div>
-            <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-8">
-                <div id="sb-svc" class="flex flex-wrap gap-2"></div>
-                <div id="sb-umzug">
-                    <p class="text-sm font-bold text-slate-800 mt-6 mb-2">Apartment size</p>
-                    <div id="sb-size" class="flex flex-wrap gap-2"></div>
-                    <p class="text-sm font-bold text-slate-800 mt-6 mb-2">Furniture / kitchen assembly</p>
-                    <div id="sb-mont" class="flex flex-wrap gap-2"></div>
-                </div>
-                <div id="sb-taxi" style="display:none">
-                    <p class="text-sm font-bold text-slate-800 mt-6 mb-2">How many items?</p>
-                    <div id="sb-items" class="flex flex-wrap gap-2"></div>
-                </div>
-                <div id="sb-entr" style="display:none">
-                    <p class="text-sm font-bold text-slate-800 mt-6 mb-2">What needs clearing?</p>
-                    <div id="sb-obj" class="flex flex-wrap gap-2"></div>
-                    <p class="text-sm font-bold text-slate-800 mt-6 mb-2">How full is it?</p>
-                    <div id="sb-fill" class="flex flex-wrap gap-2"></div>
-                </div>
-                <div id="sb-team-wrap">
-                    <p class="text-sm font-bold text-slate-800 mt-6 mb-2">Team</p>
-                    <div id="sb-team" class="flex flex-wrap gap-2"></div>
-                </div>
-                <p class="text-sm font-bold text-slate-800 mt-6 mb-2">Floors without a lift (both addresses combined)</p>
-                <div id="sb-floors" class="flex flex-wrap gap-2"></div>
-                <p id="sb-dist-label" class="text-sm font-bold text-slate-800 mt-6 mb-2">Distance between addresses</p>
-                <div id="sb-dist" class="flex flex-wrap gap-2"></div>
-                <div class="mt-8 bg-slate-900 rounded-2xl p-5 sm:p-6 text-white">
-                    <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Your estimate</p>
-                    <p id="sb-price" class="text-3xl sm:text-4xl font-black mt-1">–</p>
-                    <p id="sb-break" class="text-sm text-slate-300 mt-2 leading-relaxed"></p>
-                    <p id="sb-disposal" class="text-sm text-amber-300 mt-2" style="display:none"></p>
-                    <p class="text-xs text-slate-400 mt-3 leading-relaxed">Non-binding estimate based on our hourly rates. All prices are final, with a receipt on site. You get a binding fixed price after sending photos on WhatsApp.</p>
-                    <a id="sb-wa" href="https://wa.me/4917641482060" target="_blank" rel="noopener" class="inline-block mt-4 bg-green-500 hover:bg-green-600 text-white font-bold rounded-xl px-5 py-3 transition">Send estimate via WhatsApp</a>
-                </div>
-            </div>
-        </div>
-    </section>
+
 <script>window.SBCALC_LANG='en';</script>
 
 <script>
@@ -837,17 +801,6 @@ render();
     </div>
 
     <script>
-        function sendWhatsApp(event) {
-            event.preventDefault();
-            const from = document.getElementById('from-address').value.trim();
-            const to = document.getElementById('to-address').value.trim();
-            const desc = document.getElementById('cargo-desc').value.trim();
-            let text = "Hello! I have a transport inquiry:%0a%0a";
-            text += "📍 *From (Point A):* " + encodeURIComponent(from) + "%0a";
-            text += "🏁 *To (Point B):* " + encodeURIComponent(to) + "%0a";
-            text += "📦 *Furniture / Cargo:* " + encodeURIComponent(desc);
-            window.open(`https://wa.me/4917641482060?text=${text}`, '_blank');
-        }
         function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
         function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
         const mobileMenuBtn = document.getElementById('mobile-menu-btn');
@@ -856,5 +809,9 @@ render();
             mobileMenuBtn.addEventListener('click', () => { mobileMenu.classList.toggle('hidden'); });
         }
     </script>
+
+    <a href="#preisrechner" class="lg:hidden fixed bottom-4 right-4 z-50 bg-blue-600 hover:bg-blue-500 text-white font-bold px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2 text-base">
+        <i class="fa-solid fa-calculator"></i><span>Calculate price</span>
+    </a>
 </body>
 </html>
