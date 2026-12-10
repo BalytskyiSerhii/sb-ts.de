@@ -888,5 +888,23 @@ render();
 })();
 </script>
 
+<script>
+(function(){
+  function track(name, data){ try{ if(window.umami && umami.track) umami.track(name, data||{}); }catch(e){} }
+  document.addEventListener('click', function(e){
+    var a = e.target.closest ? e.target.closest('a') : null;
+    if(a && a.href && a.href.indexOf('wa.me/4917641482060') !== -1){
+      var src = a.id === 'sb-wa' ? 'calculator' : (a.id === 'sb-chat-wa' ? 'chat' : 'page');
+      track('whatsapp-click', {source: src});
+    }
+    if(a && a.getAttribute('href') && a.getAttribute('href').indexOf('tel:') === 0) track('phone-click', {});
+    if(e.target.closest && e.target.closest('#sb-chat-btn')) track('chat-opened', {});
+  });
+  var calc = document.getElementById('preisrechner');
+  if(calc){ var used=false; calc.addEventListener('change', function(){ if(!used){ used=true; track('calculator-used', {}); } }); }
+  var form = document.getElementById('sb-chat-form');
+  if(form){ form.addEventListener('submit', function(){ track('chat-message-sent', {}); }); }
+})();
+</script>
 </body>
 </html>
