@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://sb-ts.de/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/en.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/ru.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/"/>
+    <lastmod>2026-12-10</lastmod>
+  </url>
+  <url>
+    <loc>https://sb-ts.de/en.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/en.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/ru.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/"/>
+    <lastmod>2026-12-10</lastmod>
+  </url>
+  <url>
+    <loc>https://sb-ts.de/ru.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/en.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/ru.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/"/>
+    <lastmod>2026-12-10</lastmod>
+  </url>
+  <url>
+    <loc>https://sb-ts.de/portfolio.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/portfolio.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/portfolio-en.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/portfolio-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/portfolio.html"/>
+    <lastmod>2026-12-10</lastmod>
+  </url>
+  <url>
+    <loc>https://sb-ts.de/portfolio-en.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/portfolio.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/portfolio-en.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/portfolio-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/portfolio.html"/>
+    <lastmod>2026-12-10</lastmod>
+  </url>
+  <url>
+    <loc>https://sb-ts.de/portfolio-ru.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/portfolio.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/portfolio-en.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/portfolio-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/portfolio.html"/>
+    <lastmod>2026-12-10</lastmod>
+  </url>
+</urlset>
