@@ -902,7 +902,9 @@ render();
     if(e.target.closest && e.target.closest('#sb-chat-btn')) track('chat-opened', {});
   });
   var calc = document.getElementById('preisrechner');
-  if(calc){ var used=false; calc.addEventListener('change', function(){ if(!used){ used=true; track('calculator-used', {}); } }); }
+  if(calc){ var used=false; var markUsed=function(){ if(!used){ used=true; track('calculator-used', {}); } };
+    calc.addEventListener('change', markUsed); calc.addEventListener('input', markUsed);
+    calc.addEventListener('click', function(e){ if(e.target.closest && e.target.closest('select,button,input')) markUsed(); }); }
   var form = document.getElementById('sb-chat-form');
   if(form){ form.addEventListener('submit', function(){ track('chat-message-sent', {}); }); }
 })();
