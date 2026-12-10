@@ -237,6 +237,7 @@ exports.handler = async (event) => {
     if (!text) throw new Error("empty_reply");
     return { statusCode: 200, headers, body: JSON.stringify({ reply: text }) };
   } catch (e) {
+    console.error("chat upstream error:", e && e.message);
     return { statusCode: 502, headers, body: JSON.stringify({ error: "upstream" }) };
   }
 };
