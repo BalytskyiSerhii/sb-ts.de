@@ -323,7 +323,7 @@
 </div>
 <script>
 (function(){
-  var T = {greeting:'Здравствуйте! Я помощник S&B Transport & Service. Спросите о ценах, услугах или датах — или пришлите фото вещей, и я оценю объём и цену.', fallback:'Чат сейчас недоступен. Напишите нам в WhatsApp — отвечаем в рабочее время (пн–пт 14:00–20:00, сб–вс 08:00–20:00).', typing:'печатает…', waBase:"https://wa.me/4917641482060?text=", photoSent:'📷 Фото отправлены',waText:'Здравствуйте, S&B Transport & Service! У меня вопрос с чата на сайте.'};
+  var T = {greeting:'Здравствуйте! Я помощник S&B Transport & Service. Спросите о ценах, услугах или датах — или пришлите фото вещей, и я оценю объём и цену.', fallback:'Чат на мгновение недоступен. Отправьте сообщение ещё раз через минуту — или напишите нам прямо в WhatsApp +49 176 41482060. Чат работает для вас круглосуточно.', typing:'печатает…', waBase:"https://wa.me/4917641482060?text=", photoSent:'📷 Фото отправлены',waText:'Здравствуйте, S&B Transport & Service! У меня вопрос с чата на сайте.'};
   var btn=document.getElementById('sb-chat-btn'), panel=document.getElementById('sb-chat-panel'),
       msgs=document.getElementById('sb-chat-msgs'), form=document.getElementById('sb-chat-form'),
       input=document.getElementById('sb-chat-input'), wa=document.getElementById('sb-chat-wa');
@@ -387,9 +387,13 @@
     var t=document.createElement('div'); t.className='sb-msg bot sb-typing'; t.innerHTML='<span></span><span></span><span></span>';
     msgs.appendChild(t); msgs.scrollTop=msgs.scrollHeight;
     var opts={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history})};
-    fetch('/api/chat',opts)
-      .then(function(r){ if(r.status===404||r.status===405) return fetch('/.netlify/functions/chat',opts); return r; })
-      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+    function attempt(){
+      return fetch('/api/chat',opts)
+        .then(function(r){ if(r.status===404||r.status===405) return fetch('/.netlify/functions/chat',opts); return r; })
+        .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
+    }
+    attempt()
+      .catch(function(){ return new Promise(function(res){ setTimeout(res,5000); }).then(attempt); })
       .then(function(d){ t.remove(); addMsg(d.reply,'bot'); history.push({role:'assistant',text:d.reply}); })
       .catch(function(){ t.remove(); addMsg(T.fallback,'bot'); })
       .finally(function(){ busy=false; msgs.scrollTop=msgs.scrollHeight; });

@@ -854,7 +854,7 @@ render();
 </div>
 <script>
 (function(){
-  var T = {greeting:'Hallo! Ich bin der Assistent von S&B Transport & Service. Fragen Sie mich zu Preisen, Leistungen oder Terminen — oder senden Sie Fotos Ihrer Möbel, dann schätze ich Volumen und Preis.', fallback:'Der Chat ist gerade nicht erreichbar. Schreiben Sie uns direkt per WhatsApp — wir antworten in den Arbeitszeiten (Mo–Fr 14–20 Uhr, Sa–So 8–20 Uhr).', typing:'schreibt…', waBase:"https://wa.me/4917641482060?text=", photoSent:'📷 Fotos gesendet',waText:'Hallo S&B Transport & Service, ich habe eine Anfrage über den Website-Chat.'};
+  var T = {greeting:'Hallo! Ich bin der Assistent von S&B Transport & Service. Fragen Sie mich zu Preisen, Leistungen oder Terminen — oder senden Sie Fotos Ihrer Möbel, dann schätze ich Volumen und Preis.', fallback:'Der Chat ist gerade kurz nicht erreichbar. Bitte senden Sie Ihre Nachricht gleich noch einmal — oder schreiben Sie uns direkt per WhatsApp an +49 176 41482060. Der Chat ist rund um die Uhr für Sie da.', typing:'schreibt…', waBase:"https://wa.me/4917641482060?text=", photoSent:'📷 Fotos gesendet',waText:'Hallo S&B Transport & Service, ich habe eine Anfrage über den Website-Chat.'};
   var btn=document.getElementById('sb-chat-btn'), panel=document.getElementById('sb-chat-panel'),
       msgs=document.getElementById('sb-chat-msgs'), form=document.getElementById('sb-chat-form'),
       input=document.getElementById('sb-chat-input'), wa=document.getElementById('sb-chat-wa');
@@ -918,9 +918,13 @@ render();
     var t=document.createElement('div'); t.className='sb-msg bot sb-typing'; t.innerHTML='<span></span><span></span><span></span>';
     msgs.appendChild(t); msgs.scrollTop=msgs.scrollHeight;
     var opts={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history})};
-    fetch('/api/chat',opts)
-      .then(function(r){ if(r.status===404||r.status===405) return fetch('/.netlify/functions/chat',opts); return r; })
-      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+    function attempt(){
+      return fetch('/api/chat',opts)
+        .then(function(r){ if(r.status===404||r.status===405) return fetch('/.netlify/functions/chat',opts); return r; })
+        .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
+    }
+    attempt()
+      .catch(function(){ return new Promise(function(res){ setTimeout(res,5000); }).then(attempt); })
       .then(function(d){ t.remove(); addMsg(d.reply,'bot'); history.push({role:'assistant',text:d.reply}); })
       .catch(function(){ t.remove(); addMsg(T.fallback,'bot'); })
       .finally(function(){ busy=false; msgs.scrollTop=msgs.scrollHeight; });
