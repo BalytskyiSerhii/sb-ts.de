@@ -308,22 +308,56 @@
   </div>
   <div id="sb-chat-msgs" class="flex-1 overflow-y-auto p-3 flex flex-col gap-2 bg-white"></div>
   <div class="px-3 pb-2 flex flex-wrap gap-1.5"><button type="button" class="sb-chip text-left text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-3 py-1.5 transition">Preis für Umzug</button><button type="button" class="sb-chip text-left text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-3 py-1.5 transition">Möbeltaxi: Sofa transportieren</button><button type="button" class="sb-chip text-left text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-3 py-1.5 transition">Entrümpelung Kosten</button><button type="button" class="sb-chip text-left text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-3 py-1.5 transition">Öffnungszeiten</button></div>
+  <div id="sb-chat-preview" class="gap-2 px-3 pt-2 flex-wrap" style="display:none"></div>
   <form id="sb-chat-form" class="flex gap-2 p-3 border-t border-slate-100">
+    <button id="sb-chat-attach" type="button" aria-label="Foto senden" title="Foto senden" class="shrink-0 w-11 h-11 rounded-full border border-slate-200 text-slate-600 flex items-center justify-center hover:border-blue-400 hover:text-blue-600"><i class="fa-solid fa-camera"></i></button>
+    <input id="sb-chat-file" type="file" accept="image/*" multiple class="hidden">
+    
     <input id="sb-chat-input" type="text" autocomplete="off" maxlength="500" placeholder="Ihre Frage…" class="flex-1 min-w-0 border border-slate-200 rounded-full px-4 py-2.5 text-base outline-none focus:border-blue-500">
     <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2.5 rounded-full text-sm shrink-0">Senden</button>
   </form>
   <div class="px-3 pb-3">
     <a id="sb-chat-wa" href="https://wa.me/4917641482060?text=Hallo%20S&B%20Transport%20&%20Service,%20ich%20habe%20eine%20Anfrage%20über%20den%20Website-Chat." target="_blank" rel="noopener" class="flex items-center justify-center gap-2 bg-green-500 hover:bg-green-400 text-white font-bold py-2.5 rounded-full text-sm"><i class="fa-brands fa-whatsapp text-lg"></i>Per WhatsApp weiter</a>
-    <p class="text-[11px] text-slate-400 text-center mt-2 leading-snug">KI-Chat: Nachrichten werden zur Beantwortung an Google (Gemini) übermittelt. Preise sind Schätzungen.</p>
+    <p class="text-[11px] text-slate-400 text-center mt-2 leading-snug">KI-Chat: Nachrichten und Fotos werden zur Beantwortung an Google (Gemini) übermittelt. Preise sind Schätzungen.</p>
   </div>
 </div>
 <script>
 (function(){
-  var T = {greeting:'Hallo! Ich bin der Assistent von S&B Transport & Service. Fragen Sie mich zu Preisen, Leistungen oder Terminen — z. B. „Was kostet ein Umzug einer 2-Zimmer-Wohnung in Nürnberg?“', fallback:'Der Chat ist gerade nicht erreichbar. Schreiben Sie uns direkt per WhatsApp — wir antworten in den Arbeitszeiten (Mo–Fr 14–20 Uhr, Sa–So 8–20 Uhr).', typing:'schreibt…', waBase:"https://wa.me/4917641482060?text=", waText:'Hallo S&B Transport & Service, ich habe eine Anfrage über den Website-Chat.'};
+  var T = {greeting:'Hallo! Ich bin der Assistent von S&B Transport & Service. Fragen Sie mich zu Preisen, Leistungen oder Terminen — oder senden Sie Fotos Ihrer Möbel, dann schätze ich Volumen und Preis.', fallback:'Der Chat ist gerade nicht erreichbar. Schreiben Sie uns direkt per WhatsApp — wir antworten in den Arbeitszeiten (Mo–Fr 14–20 Uhr, Sa–So 8–20 Uhr).', typing:'schreibt…', waBase:"https://wa.me/4917641482060?text=", photoSent:'📷 Fotos gesendet',waText:'Hallo S&B Transport & Service, ich habe eine Anfrage über den Website-Chat.'};
   var btn=document.getElementById('sb-chat-btn'), panel=document.getElementById('sb-chat-panel'),
       msgs=document.getElementById('sb-chat-msgs'), form=document.getElementById('sb-chat-form'),
       input=document.getElementById('sb-chat-input'), wa=document.getElementById('sb-chat-wa');
-  var history=[], greeted=false, busy=false;
+  var history=[], greeted=false, busy=false, pendingImgs=[];
+  var attachBtn=document.getElementById('sb-chat-attach'), fileInp=document.getElementById('sb-chat-file'), prevBox=document.getElementById('sb-chat-preview');
+  function renderPrev(){
+    if(!prevBox) return;
+    if(!pendingImgs.length){ prevBox.style.display='none'; prevBox.innerHTML=''; return; }
+    prevBox.style.display='flex'; prevBox.innerHTML='';
+    pendingImgs.forEach(function(im,idx){
+      var w=document.createElement('div'); w.className='relative';
+      var img=document.createElement('img'); img.src='data:'+im.mimeType+';base64,'+im.data; img.className='w-14 h-14 object-cover rounded-lg border border-slate-200';
+      var x=document.createElement('button'); x.type='button'; x.textContent='×'; x.className='absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-800 text-white text-xs leading-none';
+      x.addEventListener('click',function(){ pendingImgs.splice(idx,1); renderPrev(); });
+      w.appendChild(img); w.appendChild(x); prevBox.appendChild(w);
+    });
+  }
+  function handleFiles(files){
+    var list=Array.prototype.slice.call(files||[]).slice(0,3-pendingImgs.length);
+    list.forEach(function(f){
+      if(!/^image\//.test(f.type)) return;
+      var url=URL.createObjectURL(f); var im=new Image();
+      im.onload=function(){
+        var max=1280, w=im.width, h=im.height, sc=Math.min(1,max/Math.max(w,h));
+        var c=document.createElement('canvas'); c.width=Math.round(w*sc); c.height=Math.round(h*sc);
+        c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+        var dataUrl=c.toDataURL('image/jpeg',0.82);
+        pendingImgs.push({mimeType:'image/jpeg',data:dataUrl.split(',')[1]});
+        URL.revokeObjectURL(url); renderPrev();
+      };
+      im.src=url;
+    });
+  }
+  if(attachBtn&&fileInp){ attachBtn.addEventListener('click',function(){ fileInp.click(); }); fileInp.addEventListener('change',function(){ handleFiles(fileInp.files); fileInp.value=''; }); }
   function addMsg(text, who){
     var d=document.createElement('div'); d.className='sb-msg '+who; d.textContent=text;
     msgs.appendChild(d); msgs.scrollTop=msgs.scrollHeight; return d;
@@ -341,8 +375,15 @@
   btn.addEventListener('click',open);
   document.getElementById('sb-chat-close').addEventListener('click',close);
   function send(text){
-    text=(text||'').trim(); if(!text||busy) return;
-    busy=true; addMsg(text,'user'); history.push({role:'user',text:text}); setWa();
+    text=(text||'').trim(); if((!text&&!pendingImgs.length)||busy) return;
+    busy=true;
+    var imgs=pendingImgs.slice(); pendingImgs=[]; renderPrev();
+    var bubble=addMsg(text||T.photoSent,'user');
+    if(imgs.length){ var row=document.createElement('div'); row.className='flex gap-1.5 mt-1.5 flex-wrap';
+      imgs.forEach(function(im){ var i2=document.createElement('img'); i2.src='data:'+im.mimeType+';base64,'+im.data; i2.className='w-16 h-16 object-cover rounded-lg'; row.appendChild(i2); });
+      bubble.appendChild(row); }
+    var msg={role:'user',text:text}; if(imgs.length) msg.images=imgs;
+    history.push(msg); setWa();
     var t=document.createElement('div'); t.className='sb-msg bot sb-typing'; t.innerHTML='<span></span><span></span><span></span>';
     msgs.appendChild(t); msgs.scrollTop=msgs.scrollHeight;
     var opts={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history})};
