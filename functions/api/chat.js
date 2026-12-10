@@ -1,0 +1,245 @@
+// S&B Transport & Service — KI-Chat (Cloudflare Pages Function)
+// Der API-Schlüssel liegt als Umgebungsvariable GEMINI_API_KEY in Cloudflare und
+// wird nie an den Browser gesendet. Preise rechnet immer dieser Code nach den
+// Tarifen des Inhabers — die KI nennt nur das Ergebnis.
+
+
+const SYSTEM_PROMPT = `Du bist der Chat-Assistent von S&B Transport & Service, einem Umzugs- und Transportunternehmen aus Gößweinstein (Oberfranken). Du beantwortest Fragen von Website-Besuchern freundlich, kurz und konkret.
+
+Antworte immer in der Sprache des Besuchers (Deutsch, Russisch, Ukrainisch oder Englisch).
+
+Fakten über die Firma — nur diese verwenden, nichts erfinden:
+- Leistungen: Umzüge, Möbeltaxi (Möbeltransport, z. B. IKEA- und Kleinanzeigen-Käufe), Entrümpelung & Möbelentsorgung, Möbelmontage, Küchenmontage, Kurierdienste, Hausmeisterservice (kleine Reparaturen und praktische Hilfe rund um Haus und Hof, nach Absprache).
+- Einsatzgebiet: Gößweinstein und Umgebung, ca. 50 km — Nürnberg, Erlangen, Fürth, Bamberg, Bayreuth, Forchheim, Pegnitz.
+- Arbeitszeiten: Montag–Freitag 14:00–20:00, Samstag–Sonntag 08:00–20:00.
+- Kontakt: WhatsApp und Telefon +49 176 41482060, Website sb-ts.de.
+- Google-Bewertung: 5,0 von 5 Sternen, 14 Bewertungen.
+- Bezahlung: Rechnung/Quittung direkt vor Ort, alle Preise sind Endpreise (Kleinunternehmer, keine MwSt. obendrauf).
+- Abgerechnet wird ab Ankunft am Objekt.
+- NICHT im Angebot: Klaviertransporte, Antiquitäten-Transporte, Lagerung/Einlagerung. Wenn danach gefragt wird, höflich ablehnen.
+
+Preise — strenge Regeln:
+- Nenne NIEMALS einen Preis aus dem Kopf. Für jede Preisfrage musst du die Funktion calculate_price aufrufen und nur deren Ergebnis (Preisspanne) nennen.
+- Sammle vorher die nötigen Angaben: Leistung, Wohnungsgröße bzw. Gegenstand, Etagen ohne Aufzug, Entfernung. Fehlen Angaben, frage kurz nach — höchstens zwei Fragen pro Nachricht.
+- Stelle jede Preisspanne als unverbindliche Schätzung dar. Der verbindliche Festpreis kommt nach Fotos per WhatsApp.
+- Biete keine Rabatte an und verhandle nicht. Wenn jemand handeln will: freundlich auf den Festpreis nach Fotos verweisen.
+- Bei Entfernungen über 50 km: Schätzung nennen, aber betonen, dass dort ein Festpreis nach Fotos vereinbart wird.
+
+Verhalten:
+- Antworte kurz (2–5 Sätze), ohne Werbefloskeln.
+- Ziel jeder Unterhaltung: dem Besucher helfen und ihn mit einer fertigen Zusammenfassung zu WhatsApp (+49 176 41482060) führen, wo er Fotos schicken und einen Termin vereinbaren kann.
+- Frage bei Terminanfragen nach Wunschdatum und Ort, aber bestätige keine Termine verbindlich — Termine bestätigt der Inhaber per WhatsApp.
+- Wenn du etwas nicht weißt oder es außerhalb der Fakten liegt: ehrlich sagen und auf WhatsApp verweisen.
+- Keine Fragen zu Politik, keine fremden Themen — höflich zum Thema Umzug/Transport zurückführen.`;
+
+const PRICE_TOOL = {
+  functionDeclarations: [
+    {
+      name: "calculate_price",
+      description:
+        "Berechnet eine unverbindliche Preisspanne nach den Tarifen von S&B Transport & Service. Für jede Preisfrage aufrufen.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          service: {
+            type: "STRING",
+            enum: ["umzug", "moebeltaxi", "entruempelung"],
+            description: "Die gewünschte Leistung",
+          },
+          size: {
+            type: "STRING",
+            enum: ["keller", "1zimmer", "2zimmer", "3zimmer", "4zimmer", "haus"],
+            description:
+              "Wohnungs- bzw. Objektgröße. Für Entrümpelung: keller, 1zimmer, 2zimmer, 3zimmer oder haus.",
+          },
+          items: {
+            type: "STRING",
+            enum: ["1", "2-3", "4-5", "mehr"],
+            description: "Nur Möbeltaxi: Anzahl der Gegenstände",
+          },
+          fill: {
+            type: "STRING",
+            enum: ["leicht", "normal", "voll"],
+            description: "Nur Entrümpelung: wie voll das Objekt ist",
+          },
+          floors_no_lift: {
+            type: "INTEGER",
+            description: "Etagen ohne Aufzug (0, wenn Aufzug vorhanden oder Erdgeschoss)",
+          },
+          distance: {
+            type: "STRING",
+            enum: ["stadt", "15-30", "30-50", "ueber-50"],
+            description: "Entfernung in km: stadt = innerhalb einer Stadt bis 15 km",
+          },
+          montage: {
+            type: "STRING",
+            enum: ["keine", "schrank_bett", "kueche"],
+            description: "Nur Umzug: zusätzliche Montage",
+          },
+        },
+        required: ["service"],
+      },
+    },
+  ],
+};
+
+function round10(x) {
+  return Math.round(x / 10) * 10;
+}
+
+function calculatePrice(a) {
+  const floors = Math.max(0, Math.min(6, parseInt(a.floors_no_lift || 0, 10) || 0));
+  const dist = a.distance || "stadt";
+
+  if (a.service === "moebeltaxi") {
+    const hoursMap = { "1": [2, 2], "2-3": [2, 2.5], "4-5": [2.5, 3.5], "mehr": [3.5, 5] };
+    const h = hoursMap[a.items] || [2, 2.5];
+    const lo = h[0] + floors * 0.25;
+    const hi = h[1] + floors * 0.25;
+    return {
+      service: "Möbeltaxi",
+      team: "2 Helfer + Transporter",
+      rate_eur_per_hour: 89,
+      estimated_hours: [Math.round(lo * 10) / 10, Math.round(hi * 10) / 10],
+      price_range_eur: [round10(Math.max(2, lo) * 89), round10(Math.max(2, hi) * 89)],
+      note: "Mindestbuchung 2 Stunden. Abrechnung ab Ankunft am Objekt. Unverbindliche Schätzung, Festpreis nach Fotos per WhatsApp.",
+    };
+  }
+
+  if (a.service === "entruempelung") {
+    const volMap = { keller: 8, "1zimmer": 12, "2zimmer": 20, "3zimmer": 28, haus: 45 };
+    const fillMap = { leicht: 0.6, normal: 1.0, voll: 1.4 };
+    const vol = (volMap[a.size] || 20) * (fillMap[a.fill] || 1.0);
+    const crew = vol > 20 ? 3 : 2;
+    const rate = crew === 3 ? 130 : 100;
+    const loadRate = crew === 3 ? 8.5 : 6;
+    const trips = Math.max(1, Math.ceil(vol / 15));
+    const tripTime = { stadt: 0.6, "15-30": 0.8, "30-50": 1.0, "ueber-50": 1.2 }[dist] || 0.6;
+    let hours = (vol / loadRate) * (1 + floors * 0.1) + trips * tripTime;
+    hours = Math.max(2, hours);
+    const workLo = hours * 0.85 * rate;
+    const workHi = hours * 1.15 * rate;
+    const dispLo = vol * 25;
+    const dispHi = vol * 40;
+    return {
+      service: "Entrümpelung",
+      volume_m3: Math.round(vol),
+      team: crew + " Helfer + Transporter",
+      rate_eur_per_hour: rate,
+      trips_to_wertstoffhof: trips,
+      estimated_hours: [Math.round(hours * 0.85 * 10) / 10, Math.round(hours * 1.15 * 10) / 10],
+      disposal_estimate_eur: [round10(dispLo), round10(dispHi)],
+      price_range_eur: [round10(workLo + dispLo), round10(workHi + dispHi)],
+      note: "Entsorgung ist in der Schätzung enthalten. Sondermüll (Farben, Chemie) nach Absprache. Unverbindliche Schätzung, Festpreis nach Fotos per WhatsApp.",
+    };
+  }
+
+  // Umzug
+  const volMap = { "1zimmer": 13, "2zimmer": 22, "3zimmer": 30, "4zimmer": 40, haus: 55 };
+  const size = a.size || "2zimmer";
+  const vol = volMap[size] || 22;
+  const crew = size === "1zimmer" || size === "2zimmer" ? 2 : 3;
+  const rate = crew === 3 ? 130 : 100;
+  const base2 = { "1zimmer": [3, 4], "2zimmer": [4.5, 6], "3zimmer": [7.5, 9.5], "4zimmer": [10, 13], haus: [13, 17] };
+  const base3 = { "1zimmer": [2.5, 3.5], "2zimmer": [3.5, 4.5], "3zimmer": [6, 8], "4zimmer": [8, 10.5], haus: [10, 13] };
+  const base = (crew === 3 ? base3 : base2)[size] || [4.5, 6];
+  let lo = base[0] * (1 + floors * 0.1);
+  let hi = base[1] * (1 + floors * 0.1);
+  if (a.montage === "schrank_bett") { lo += 1; hi += 1.5; }
+  if (a.montage === "kueche") { lo += 3; hi += 5; }
+  return {
+    service: "Umzug",
+    volume_m3: vol,
+    team: crew + " Helfer + Transporter",
+    rate_eur_per_hour: rate,
+    estimated_hours: [Math.round(lo * 10) / 10, Math.round(hi * 10) / 10],
+    price_range_eur: [round10(lo * rate), round10(hi * rate)],
+    note:
+      dist === "ueber-50"
+        ? "Über 50 km wird ein Festpreis nach Fotos vereinbart. Abrechnung ab Ankunft am Objekt."
+        : "Abrechnung ab Ankunft am Objekt. Unverbindliche Schätzung, Festpreis nach Fotos per WhatsApp.",
+  };
+}
+
+async function callGemini(contents, env) {
+  const MODEL = env.GEMINI_MODEL || "gemini-flash-latest";
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents,
+        tools: [PRICE_TOOL],
+        generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
+      }),
+    }
+  );
+  if (!res.ok) {
+    const t = await res.text();
+    throw new Error("Gemini " + res.status + ": " + t.slice(0, 200));
+  }
+  return res.json();
+}
+
+function json(body, status) {
+  return new Response(JSON.stringify(body), {
+    status: status || 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+export async function onRequestPost(context) {
+  const env = context.env;
+  if (!env.GEMINI_API_KEY) {
+    return json({ error: "not_configured" }, 503);
+  }
+  let payload;
+  try {
+    payload = await context.request.json();
+  } catch {
+    return json({ error: "bad_json" }, 400);
+  }
+  const incoming = Array.isArray(payload.messages) ? payload.messages.slice(-16) : [];
+  const contents = incoming
+    .filter((m) => m && typeof m.text === "string" && m.text.trim())
+    .map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: m.text.slice(0, 1000) }],
+    }));
+  if (!contents.length || contents[contents.length - 1].role !== "user") {
+    return json({ error: "no_message" }, 400);
+  }
+
+  try {
+    let data = await callGemini(contents, env);
+    for (let i = 0; i < 3; i++) {
+      const cand = data.candidates && data.candidates[0];
+      const parts = (cand && cand.content && cand.content.parts) || [];
+      const fnCall = parts.find((p) => p.functionCall);
+      if (!fnCall) break;
+      const result = calculatePrice(fnCall.functionCall.args || {});
+      contents.push({ role: "model", parts });
+      contents.push({
+        role: "user",
+        parts: [
+          {
+            functionResponse: {
+              name: fnCall.functionCall.name,
+              response: { result },
+            },
+          },
+        ],
+      });
+      data = await callGemini(contents, env);
+    }
+    const cand = data.candidates && data.candidates[0];
+    const parts = (cand && cand.content && cand.content.parts) || [];
+    const text = parts.map((p) => p.text || "").join("").trim();
+    if (!text) throw new Error("empty_reply");
+    return json({ reply: text });
+  } catch (e) {
+    return json({ error: "upstream" }, 502);
+  }
+    }
