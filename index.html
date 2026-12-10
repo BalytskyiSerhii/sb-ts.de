@@ -811,8 +811,84 @@ render();
         }
     </script>
 
-    <a href="#preisrechner" class="lg:hidden fixed bottom-4 right-4 z-50 bg-blue-600 hover:bg-blue-500 text-white font-bold px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2 text-base">
+    <a href="#preisrechner" class="lg:hidden fixed bottom-20 right-4 z-50 bg-blue-600 hover:bg-blue-500 text-white font-bold px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2 text-base">
         <i class="fa-solid fa-calculator"></i><span>Preis berechnen</span>
     </a>
+<!-- sb-chat -->
+<style>
+#sb-chat-panel{display:none}
+#sb-chat-panel.open{display:flex}
+#sb-chat-msgs{scrollbar-width:thin}
+.sb-msg{max-width:85%;padding:.55rem .75rem;border-radius:1rem;font-size:.875rem;line-height:1.35;white-space:pre-wrap;word-break:break-word}
+.sb-msg.bot{background:#f1f5f9;color:#1e293b;border-bottom-left-radius:.25rem;align-self:flex-start}
+.sb-msg.user{background:#2563eb;color:#fff;border-bottom-right-radius:.25rem;align-self:flex-end}
+.sb-typing{display:inline-flex;gap:4px;padding:.6rem .75rem}
+.sb-typing span{width:6px;height:6px;border-radius:50%;background:#94a3b8;animation:sbblink 1.2s infinite}
+.sb-typing span:nth-child(2){animation-delay:.2s}.sb-typing span:nth-child(3){animation-delay:.4s}
+@keyframes sbblink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+</style>
+<button id="sb-chat-btn" type="button" aria-label="Fragen? Chat" class="fixed bottom-36 right-4 lg:bottom-6 lg:right-6 z-50 bg-slate-900 hover:bg-slate-800 text-white font-bold pl-4 pr-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2 text-base">
+  <i class="fa-solid fa-comments"></i><span>Fragen? Chat</span>
+</button>
+<div id="sb-chat-panel" class="fixed bottom-52 right-4 lg:bottom-24 lg:right-6 z-50 w-[calc(100vw-2rem)] max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 flex-col overflow-hidden" style="height:min(560px,68vh)">
+  <div class="bg-slate-900 text-white px-4 py-3 flex items-center gap-3">
+    <div class="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-truck-fast"></i></div>
+    <div class="flex-1 min-w-0">
+      <div class="font-bold leading-tight">S&B Chat</div>
+      <div class="text-xs text-slate-300 leading-tight">KI-Assistent · antwortet sofort</div>
+    </div>
+    <button id="sb-chat-close" type="button" aria-label="Close" class="text-slate-300 hover:text-white text-xl leading-none px-1">&times;</button>
+  </div>
+  <div id="sb-chat-msgs" class="flex-1 overflow-y-auto p-3 flex flex-col gap-2 bg-white"></div>
+  <div class="px-3 pb-2 flex flex-wrap gap-1.5"><button type="button" class="sb-chip text-left text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-3 py-1.5 transition">Preis für Umzug</button><button type="button" class="sb-chip text-left text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-3 py-1.5 transition">Möbeltaxi: Sofa transportieren</button><button type="button" class="sb-chip text-left text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-3 py-1.5 transition">Entrümpelung Kosten</button><button type="button" class="sb-chip text-left text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-3 py-1.5 transition">Öffnungszeiten</button></div>
+  <form id="sb-chat-form" class="flex gap-2 p-3 border-t border-slate-100">
+    <input id="sb-chat-input" type="text" autocomplete="off" maxlength="500" placeholder="Ihre Frage…" class="flex-1 min-w-0 border border-slate-200 rounded-full px-4 py-2.5 text-sm outline-none focus:border-blue-500">
+    <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2.5 rounded-full text-sm shrink-0">Senden</button>
+  </form>
+  <div class="px-3 pb-3">
+    <a id="sb-chat-wa" href="https://wa.me/4917641482060?text=Hallo%20S&B%20Transport%20&%20Service,%20ich%20habe%20eine%20Anfrage%20über%20den%20Website-Chat." target="_blank" rel="noopener" class="flex items-center justify-center gap-2 bg-green-500 hover:bg-green-400 text-white font-bold py-2.5 rounded-full text-sm"><i class="fa-brands fa-whatsapp text-lg"></i>Per WhatsApp weiter</a>
+    <p class="text-[11px] text-slate-400 text-center mt-2 leading-snug">KI-Chat: Nachrichten werden zur Beantwortung an Google (Gemini) übermittelt. Preise sind Schätzungen.</p>
+  </div>
+</div>
+<script>
+(function(){
+  var T = {greeting:'Hallo! Ich bin der Assistent von S&B Transport & Service. Fragen Sie mich zu Preisen, Leistungen oder Terminen — z. B. „Was kostet ein Umzug einer 2-Zimmer-Wohnung in Nürnberg?“', fallback:'Der Chat ist gerade nicht erreichbar. Schreiben Sie uns direkt per WhatsApp — wir antworten in den Arbeitszeiten (Mo–Fr 14–20 Uhr, Sa–So 8–20 Uhr).', typing:'schreibt…', waBase:"https://wa.me/4917641482060?text=", waText:'Hallo S&B Transport & Service, ich habe eine Anfrage über den Website-Chat.'};
+  var btn=document.getElementById('sb-chat-btn'), panel=document.getElementById('sb-chat-panel'),
+      msgs=document.getElementById('sb-chat-msgs'), form=document.getElementById('sb-chat-form'),
+      input=document.getElementById('sb-chat-input'), wa=document.getElementById('sb-chat-wa');
+  var history=[], greeted=false, busy=false;
+  function addMsg(text, who){
+    var d=document.createElement('div'); d.className='sb-msg '+who; d.textContent=text;
+    msgs.appendChild(d); msgs.scrollTop=msgs.scrollHeight; return d;
+  }
+  function setWa(){
+    var last=''; for(var i=history.length-1;i>=0;i--){ if(history[i].role==='user'){last=history[i].text;break;} }
+    wa.href=T.waBase+encodeURIComponent(T.waText+(last?(' '+last):''));
+  }
+  function open(){
+    panel.classList.add('open'); btn.style.display='none';
+    if(!greeted){ greeted=true; addMsg(T.greeting,'bot'); }
+    setTimeout(function(){input.focus();},50);
+  }
+  function close(){ panel.classList.remove('open'); btn.style.display=''; }
+  btn.addEventListener('click',open);
+  document.getElementById('sb-chat-close').addEventListener('click',close);
+  function send(text){
+    text=(text||'').trim(); if(!text||busy) return;
+    busy=true; addMsg(text,'user'); history.push({role:'user',text:text}); setWa();
+    var t=document.createElement('div'); t.className='sb-msg bot sb-typing'; t.innerHTML='<span></span><span></span><span></span>';
+    msgs.appendChild(t); msgs.scrollTop=msgs.scrollHeight;
+    fetch('/.netlify/functions/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history})})
+      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(d){ t.remove(); addMsg(d.reply,'bot'); history.push({role:'assistant',text:d.reply}); })
+      .catch(function(){ t.remove(); addMsg(T.fallback,'bot'); })
+      .finally(function(){ busy=false; msgs.scrollTop=msgs.scrollHeight; });
+  }
+  form.addEventListener('submit',function(e){ e.preventDefault(); var v=input.value; input.value=''; send(v); });
+  var chips=document.querySelectorAll('.sb-chip');
+  for(var i=0;i<chips.length;i++){ chips[i].addEventListener('click',function(){ send(this.textContent); }); }
+})();
+</script>
+
 </body>
 </html>
