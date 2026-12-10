@@ -283,7 +283,8 @@
 <style>
 #sb-chat-panel{display:none}
 #sb-chat-panel.open{display:flex}
-#sb-chat-msgs{scrollbar-width:thin}
+#sb-chat-msgs{scrollbar-width:thin;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#sb-chat-panel{overscroll-behavior:contain}
 .sb-msg{max-width:85%;padding:.55rem .75rem;border-radius:1rem;font-size:.875rem;line-height:1.35;white-space:pre-wrap;word-break:break-word}
 .sb-msg.bot{background:#f1f5f9;color:#1e293b;border-bottom-left-radius:.25rem;align-self:flex-start}
 .sb-msg.user{background:#2563eb;color:#fff;border-bottom-right-radius:.25rem;align-self:flex-end}
@@ -295,19 +296,19 @@
 <button id="sb-chat-btn" type="button" aria-label="Questions? Chat" class="fixed bottom-36 right-4 lg:bottom-20 lg:right-6 z-50 bg-slate-900 hover:bg-slate-800 text-white font-bold pl-4 pr-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2 text-base">
   <i class="fa-solid fa-comments"></i><span>Questions? Chat</span>
 </button>
-<div id="sb-chat-panel" class="fixed bottom-52 right-4 lg:bottom-36 lg:right-6 z-50 w-[calc(100vw-2rem)] max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 flex-col overflow-hidden" style="height:min(560px,68vh)">
-  <div class="bg-slate-900 text-white px-4 py-3 flex items-center gap-3">
+<div id="sb-chat-panel" class="fixed bottom-24 right-4 lg:bottom-36 lg:right-6 z-50 w-[calc(100vw-2rem)] max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 flex-col overflow-hidden" style="height:min(560px,calc(100dvh - 120px))">
+  <div class="bg-slate-900 text-white px-4 py-3 flex items-center gap-3 shrink-0">
     <div class="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-truck-fast"></i></div>
     <div class="flex-1 min-w-0">
       <div class="font-bold leading-tight">S&B Chat</div>
       <div class="text-xs text-slate-300 leading-tight">AI assistant · replies instantly</div>
     </div>
-    <button id="sb-chat-close" type="button" aria-label="Close" class="text-slate-300 hover:text-white text-xl leading-none px-1">&times;</button>
+    <button id="sb-chat-close" type="button" aria-label="Close" class="text-slate-200 hover:text-white text-2xl leading-none w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-white/10">&times;</button>
   </div>
   <div id="sb-chat-msgs" class="flex-1 overflow-y-auto p-3 flex flex-col gap-2 bg-white"></div>
   <div class="px-3 pb-2 flex flex-wrap gap-1.5"><button type="button" class="sb-chip text-left text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-3 py-1.5 transition">Moving price</button><button type="button" class="sb-chip text-left text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-3 py-1.5 transition">Furniture taxi: move a sofa</button><button type="button" class="sb-chip text-left text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-3 py-1.5 transition">Clearance cost</button><button type="button" class="sb-chip text-left text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-3 py-1.5 transition">Opening hours</button></div>
   <form id="sb-chat-form" class="flex gap-2 p-3 border-t border-slate-100">
-    <input id="sb-chat-input" type="text" autocomplete="off" maxlength="500" placeholder="Your question…" class="flex-1 min-w-0 border border-slate-200 rounded-full px-4 py-2.5 text-sm outline-none focus:border-blue-500">
+    <input id="sb-chat-input" type="text" autocomplete="off" maxlength="500" placeholder="Your question…" class="flex-1 min-w-0 border border-slate-200 rounded-full px-4 py-2.5 text-base outline-none focus:border-blue-500">
     <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2.5 rounded-full text-sm shrink-0">Send</button>
   </form>
   <div class="px-3 pb-3">
@@ -331,11 +332,11 @@
     wa.href=T.waBase+encodeURIComponent(T.waText+(last?(' '+last):''));
   }
   function open(){
-    panel.classList.add('open'); btn.style.display='none';
+    panel.classList.add('open'); btn.style.display='none'; document.documentElement.style.overflow='hidden';
     if(!greeted){ greeted=true; addMsg(T.greeting,'bot'); }
     setTimeout(function(){input.focus();},50);
   }
-  function close(){ panel.classList.remove('open'); btn.style.display=''; }
+  function close(){ panel.classList.remove('open'); btn.style.display=''; document.documentElement.style.overflow=''; }
   btn.addEventListener('click',open);
   document.getElementById('sb-chat-close').addEventListener('click',close);
   function send(text){
