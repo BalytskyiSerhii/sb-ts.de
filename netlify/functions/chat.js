@@ -83,7 +83,7 @@ const PRICE_TOOL = {
           montage: {
             type: "STRING",
             enum: ["keine", "schrank_bett", "kueche"],
-            description: "Nur Umzug: zusätzliche Montage",
+            description: "Zusätzliche Montage (Umzug und Möbeltaxi): schrank_bett = Schrank/Bett/Buffet ab- und aufbauen, kueche = Küche",
           },
         },
         required: ["service"],
@@ -105,8 +105,10 @@ function calculatePrice(a) {
     const h = hoursMap[a.items] || [2, 2.5];
     const fernKmT = { "50-100": 75, "100-200": 150, "200-400": 300, "ueber-400": 500 }[dist] || 0;
     const travelHT = fernKmT ? Math.round((2 * fernKmT / 80) * 10) / 10 : 0;
-    const lo = h[0] + floors * 0.25 + travelHT;
-    const hi = h[1] + floors * 0.25 + travelHT;
+    let lo = h[0] + floors * 0.25 + travelHT;
+    let hi = h[1] + floors * 0.25 + travelHT;
+    if (a.montage === "schrank_bett") { lo += 0.75; hi += 1.25; }
+    if (a.montage === "kueche") { lo += 2.5; hi += 4; }
     return {
       service: "Möbeltaxi",
       team: "2 Helfer + Transporter",
@@ -176,7 +178,25 @@ function calculatePrice(a) {
   };
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 async function callGemini(contents) {
+  let lastErr;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await callGeminiOnce(contents);
+    } catch (e) {
+      lastErr = e;
+      const msg = String(e && e.message || e);
+      const retryable = /Gemini (429|500|502|503|504)/.test(msg) || /fetch|network|ECONN|timeout/i.test(msg);
+      if (!retryable || attempt === 3) throw e;
+      await sleep([1500, 4000, 9000][attempt]);
+    }
+  }
+  throw lastErr;
+}
+
+async function callGeminiOnce(contents) {
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
     {
@@ -218,7 +238,8 @@ exports.handler = async (event) => {
       const parts = [];
       const txt = typeof m.text === "string" ? m.text.slice(0, 1000) : "";
       parts.push({ text: txt || "Bitte schätze anhand der Fotos das Volumen und den Preis." });
-      if (m.role !== "assistant" && Array.isArray(m.images)) {
+      const isLast = m === incoming[incoming.length - 1];
+      if (isLast && m.role !== "assistant" && Array.isArray(m.images)) {
         for (const img of m.images.slice(0, 3)) {
           if (img && typeof img.data === "string" && img.data.length < 2000000 && /^image\/(jpeg|png|webp)$/.test(img.mimeType || "")) {
             parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
