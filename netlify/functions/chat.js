@@ -3,7 +3,7 @@
 // wird nie an den Browser gesendet. Preise rechnet immer dieser Code nach den
 // Tarifen des Inhabers — die KI nennt nur das Ergebnis.
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
 const API_KEY = process.env.GEMINI_API_KEY;
 
 const SYSTEM_PROMPT = `Du bist der Chat-Assistent von S&B Transport & Service, einem Umzugs- und Transportunternehmen aus Gößweinstein (Oberfranken). Du beantwortest Fragen von Website-Besuchern freundlich, kurz und konkret.
