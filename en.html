@@ -877,7 +877,9 @@ render();
     busy=true; addMsg(text,'user'); history.push({role:'user',text:text}); setWa();
     var t=document.createElement('div'); t.className='sb-msg bot sb-typing'; t.innerHTML='<span></span><span></span><span></span>';
     msgs.appendChild(t); msgs.scrollTop=msgs.scrollHeight;
-    fetch('/.netlify/functions/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history})})
+    var opts={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history})};
+    fetch('/api/chat',opts)
+      .then(function(r){ if(r.status===404||r.status===405) return fetch('/.netlify/functions/chat',opts); return r; })
       .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
       .then(function(d){ t.remove(); addMsg(d.reply,'bot'); history.push({role:'assistant',text:d.reply}); })
       .catch(function(){ t.remove(); addMsg(T.fallback,'bot'); })
