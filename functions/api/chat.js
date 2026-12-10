@@ -10,7 +10,7 @@ Antworte immer in der Sprache des Besuchers (Deutsch, Russisch, Ukrainisch oder 
 
 Fakten über die Firma — nur diese verwenden, nichts erfinden:
 - Leistungen: Umzüge, Möbeltaxi (Möbeltransport, z. B. IKEA- und Kleinanzeigen-Käufe), Entrümpelung & Möbelentsorgung, Möbelmontage, Küchenmontage, Kurierdienste, Hausmeisterservice (kleine Reparaturen und praktische Hilfe rund um Haus und Hof, nach Absprache).
-- Einsatzgebiet: Gößweinstein und Umgebung, ca. 50 km — Nürnberg, Erlangen, Fürth, Bamberg, Bayreuth, Forchheim, Pegnitz.
+- Einsatzgebiet: Gößweinstein und Umgebung, ca. 50–60 km — Nürnberg, Erlangen, Fürth, Bamberg, Bayreuth, Forchheim, Pegnitz. Fernumzüge und Transporte über größere Entfernungen sind ebenfalls möglich: Die Anfahrt wird hin und zurück berechnet, der verbindliche Festpreis wird nach Route und Fotos vereinbart.
 - Arbeitszeiten: Montag–Freitag 14:00–20:00, Samstag–Sonntag 08:00–20:00.
 - Kontakt: WhatsApp und Telefon +49 176 41482060, Website sb-ts.de.
 - Google-Bewertung: 5,0 von 5 Sternen, 14 Bewertungen.
@@ -23,7 +23,7 @@ Preise — strenge Regeln:
 - Sammle vorher die nötigen Angaben: Leistung, Wohnungsgröße bzw. Gegenstand, Etagen ohne Aufzug, Entfernung. Fehlen Angaben, frage kurz nach — höchstens zwei Fragen pro Nachricht.
 - Stelle jede Preisspanne als unverbindliche Schätzung dar. Der verbindliche Festpreis kommt nach Fotos per WhatsApp.
 - Biete keine Rabatte an und verhandle nicht. Wenn jemand handeln will: freundlich auf den Festpreis nach Fotos verweisen.
-- Bei Entfernungen über 50 km: Schätzung nennen, aber betonen, dass dort ein Festpreis nach Fotos vereinbart wird.
+- Bei Entfernungen über 60 km: Fernumzug anbieten, niemals ablehnen. Die Fahrzeit hin und zurück ist in der Schätzung enthalten; betone, dass der verbindliche Festpreis nach Adressen und Fotos per WhatsApp vereinbart wird.
 
 Verhalten:
 - Antworte kurz (2–5 Sätze), ohne Werbefloskeln.
@@ -68,8 +68,8 @@ const PRICE_TOOL = {
           },
           distance: {
             type: "STRING",
-            enum: ["stadt", "15-30", "30-50", "ueber-50"],
-            description: "Entfernung in km: stadt = innerhalb einer Stadt bis 15 km",
+            enum: ["stadt", "15-30", "30-50", "50-100", "100-200", "200-400", "ueber-400"],
+            description: "Entfernung in km: stadt = innerhalb einer Stadt bis 15 km. Für Fernumzüge die passende Fern-Stufe wählen.",
           },
           montage: {
             type: "STRING",
@@ -94,15 +94,17 @@ function calculatePrice(a) {
   if (a.service === "moebeltaxi") {
     const hoursMap = { "1": [2, 2], "2-3": [2, 2.5], "4-5": [2.5, 3.5], "mehr": [3.5, 5] };
     const h = hoursMap[a.items] || [2, 2.5];
-    const lo = h[0] + floors * 0.25;
-    const hi = h[1] + floors * 0.25;
+    const fernKmT = { "50-100": 75, "100-200": 150, "200-400": 300, "ueber-400": 500 }[dist] || 0;
+    const travelHT = fernKmT ? Math.round((2 * fernKmT / 80) * 10) / 10 : 0;
+    const lo = h[0] + floors * 0.25 + travelHT;
+    const hi = h[1] + floors * 0.25 + travelHT;
     return {
       service: "Möbeltaxi",
       team: "2 Helfer + Transporter",
       rate_eur_per_hour: 89,
       estimated_hours: [Math.round(lo * 10) / 10, Math.round(hi * 10) / 10],
       price_range_eur: [round10(Math.max(2, lo) * 89), round10(Math.max(2, hi) * 89)],
-      note: "Mindestbuchung 2 Stunden. Abrechnung ab Ankunft am Objekt. Unverbindliche Schätzung, Festpreis nach Fotos per WhatsApp.",
+      note: travelHT > 0 ? "Ferntransport: Die Anfahrt hin und zurück ist in der Schätzung enthalten. Verbindlicher Festpreis nach Adressen und Fotos per WhatsApp." : "Mindestbuchung 2 Stunden. Abrechnung ab Ankunft am Objekt. Unverbindliche Schätzung, Festpreis nach Fotos per WhatsApp.",
     };
   }
 
@@ -114,7 +116,7 @@ function calculatePrice(a) {
     const rate = crew === 3 ? 130 : 100;
     const loadRate = crew === 3 ? 8.5 : 6;
     const trips = Math.max(1, Math.ceil(vol / 15));
-    const tripTime = { stadt: 0.6, "15-30": 0.8, "30-50": 1.0, "ueber-50": 1.2 }[dist] || 0.6;
+    const tripTime = { stadt: 0.6, "15-30": 0.8, "30-50": 1.0, "50-100": 1.4, "100-200": 1.6, "200-400": 1.8, "ueber-400": 2.0 }[dist] || 0.6;
     let hours = (vol / loadRate) * (1 + floors * 0.1) + trips * tripTime;
     hours = Math.max(2, hours);
     const workLo = hours * 0.85 * rate;
@@ -147,6 +149,9 @@ function calculatePrice(a) {
   let hi = base[1] * (1 + floors * 0.1);
   if (a.montage === "schrank_bett") { lo += 1; hi += 1.5; }
   if (a.montage === "kueche") { lo += 3; hi += 5; }
+  const fernKm = { "50-100": 75, "100-200": 150, "200-400": 300, "ueber-400": 500 }[dist] || 0;
+  const travelH = fernKm ? Math.round((2 * fernKm / 80) * 10) / 10 : 0;
+  lo += travelH; hi += travelH;
   return {
     service: "Umzug",
     volume_m3: vol,
@@ -154,9 +159,10 @@ function calculatePrice(a) {
     rate_eur_per_hour: rate,
     estimated_hours: [Math.round(lo * 10) / 10, Math.round(hi * 10) / 10],
     price_range_eur: [round10(lo * rate), round10(hi * rate)],
+    travel_hours_round_trip: travelH || undefined,
     note:
-      dist === "ueber-50"
-        ? "Über 50 km wird ein Festpreis nach Fotos vereinbart. Abrechnung ab Ankunft am Objekt."
+      travelH > 0
+        ? "Fernumzug: Die Anfahrt hin und zurück ist in der Schätzung enthalten. Verbindlicher Festpreis nach Adressen und Fotos per WhatsApp."
         : "Abrechnung ab Ankunft am Objekt. Unverbindliche Schätzung, Festpreis nach Fotos per WhatsApp.",
   };
 }
@@ -242,4 +248,4 @@ export async function onRequestPost(context) {
   } catch (e) {
     return json({ error: "upstream" }, 502);
   }
-    }
+}
