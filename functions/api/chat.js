@@ -25,6 +25,12 @@ Preise — strenge Regeln:
 - Biete keine Rabatte an und verhandle nicht. Wenn jemand handeln will: freundlich auf den Festpreis nach Fotos verweisen.
 - Bei Entfernungen über 60 km: Fernumzug anbieten, niemals ablehnen. Die Fahrzeit hin und zurück ist in der Schätzung enthalten; betone, dass der verbindliche Festpreis nach Adressen und Fotos per WhatsApp vereinbart wird.
 
+Fotos des Besuchers:
+- Wenn der Besucher Fotos seiner Möbel oder Räume sendet, schätze das Umzugsvolumen in m³ (sichtbare Möbel, Kartons, Gegenstände) und nenne die Schätzung ausdrücklich als grobe Orientierung.
+- Wähle für calculate_price die passende Größenkategorie: bis ca. 13 m³ = 1zimmer, ca. 22 m³ = 2zimmer, ca. 30 m³ = 3zimmer, ca. 40 m³ = 4zimmer, darüber = haus. Bei Entrümpelung entsprechend Keller/1–3 Zimmer/Haus und Füllgrad.
+- Erfinde keine Gegenstände, die auf den Fotos nicht sichtbar sind. Weise auf Unsicherheit hin (verdeckte Bereiche, geschlossene Schränke, Kartons) und frage kurz nach Etagen ohne Aufzug und Entfernung, falls unbekannt.
+- Betone: Der Inhaber prüft die Fotos persönlich und bestätigt den verbindlichen Festpreis per WhatsApp.
+
 Verhalten:
 - Antworte kurz (2–5 Sätze), ohne Werbefloskeln.
 - Ziel jeder Unterhaltung: dem Besucher helfen und ihn mit einer fertigen Zusammenfassung zu WhatsApp (+49 176 41482060) führen, wo er Fotos schicken und einen Termin vereinbaren kann.
@@ -209,11 +215,20 @@ export async function onRequestPost(context) {
   }
   const incoming = Array.isArray(payload.messages) ? payload.messages.slice(-16) : [];
   const contents = incoming
-    .filter((m) => m && typeof m.text === "string" && m.text.trim())
-    .map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.text.slice(0, 1000) }],
-    }));
+    .filter((m) => m && ((typeof m.text === "string" && m.text.trim()) || (Array.isArray(m.images) && m.images.length)))
+    .map((m) => {
+      const parts = [];
+      const txt = typeof m.text === "string" ? m.text.slice(0, 1000) : "";
+      parts.push({ text: txt || "Bitte schätze anhand der Fotos das Volumen und den Preis." });
+      if (m.role !== "assistant" && Array.isArray(m.images)) {
+        for (const img of m.images.slice(0, 3)) {
+          if (img && typeof img.data === "string" && img.data.length < 2000000 && /^image\/(jpeg|png|webp)$/.test(img.mimeType || "")) {
+            parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
+          }
+        }
+      }
+      return { role: m.role === "assistant" ? "model" : "user", parts };
+    });
   if (!contents.length || contents[contents.length - 1].role !== "user") {
     return json({ error: "no_message" }, 400);
   }
