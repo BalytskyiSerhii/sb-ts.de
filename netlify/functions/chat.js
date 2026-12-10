@@ -178,13 +178,29 @@ function calculatePrice(a) {
   };
 }
 
+
+function detectLang(text, fallback) {
+  var t = String(text || "");
+  if (/[\u0400-\u04FF]/.test(t)) {
+    return /[іїєґІЇЄҐ]/.test(t) ? "uk" : "ru";
+  }
+  if (/\b(the|how|much|price|please|move|moving|hello|thanks|what|when|can you)\b/i.test(t)) return "en";
+  if (/\b(wie|was|ich|und|der|die|das|preis|umzug|hallo|bitte|kosten)\b/i.test(t)) return "de";
+  return fallback || "de";
+}
+
+function systemPromptFor(lang) {
+  var name = { de: "German", ru: "Russian", uk: "Ukrainian", en: "English" }[lang] || "German";
+  return "CRITICAL LANGUAGE RULE: The visitor's last message is in " + name + ". Reply ONLY in " + name + " — every word of your reply, including questions. Never switch to another language, even if the company facts below are written in German or the visitor mentions German addresses.\n\n" + SYSTEM_PROMPT;
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function callGemini(contents) {
+async function callGemini(contents, sysPrompt) {
   let lastErr;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      return await callGeminiOnce(contents);
+      return await callGeminiOnce(contents, sysPrompt);
     } catch (e) {
       lastErr = e;
       const msg = String(e && e.message || e);
@@ -196,14 +212,14 @@ async function callGemini(contents) {
   throw lastErr;
 }
 
-async function callGeminiOnce(contents) {
+async function callGeminiOnce(contents, sysPrompt) {
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": API_KEY },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        systemInstruction: { parts: [{ text: sysPrompt || SYSTEM_PROMPT }] },
         contents,
         tools: [PRICE_TOOL],
         generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
@@ -252,8 +268,10 @@ exports.handler = async (event) => {
     return { statusCode: 400, headers, body: JSON.stringify({ error: "no_message" }) };
   }
 
+  const lastUser = [...incoming].reverse().find((m) => m && m.role !== "assistant");
+  const sysPrompt = systemPromptFor(detectLang(lastUser && lastUser.text, payload.lang));
   try {
-    let data = await callGemini(contents);
+    let data = await callGemini(contents, sysPrompt);
     for (let i = 0; i < 3; i++) {
       const cand = data.candidates && data.candidates[0];
       const parts = (cand && cand.content && cand.content.parts) || [];
@@ -272,7 +290,7 @@ exports.handler = async (event) => {
           },
         ],
       });
-      data = await callGemini(contents);
+      data = await callGemini(contents, sysPrompt);
     }
     const cand = data.candidates && data.candidates[0];
     const parts = (cand && cand.content && cand.content.parts) || [];
