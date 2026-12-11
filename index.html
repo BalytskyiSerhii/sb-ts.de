@@ -670,7 +670,9 @@ function render(){
   else if(S.svc==='taxi'){ txt=T.waT+', '+T[{ '1':'items1','23':'items23','45':'items45','more':'itemsMore'}[S.items]]+', '+T.floorAdd+': '+S.floors+', '+T.dist+': '+T[{local:'dLocal',mid:'dMid',far:'dFar',fern1:'dFern1',fern2:'dFern2',fern3:'dFern3',fern4:'dFern4'}[S.dist]]+'. '+T.waEst+': '+r.lo+'–'+r.hi+' €. '+T.waPhotos; }
   else { txt=T.waE+', '+T[{keller:'objK','1z':'obj1','2z':'obj2','3z':'obj3',haus:'objH'}[S.obj]]+', '+T.fill+': '+T[{light:'fillL',normal:'fillN',full:'fillV'}[S.fill]]+', '+T.floorAdd+': '+S.floors+'. '+T.waEst+': '+r.lo+'–'+r.hi+' € ('+T.dispIncl+'). '+T.waPhotos; }
   el('sb-wa').href='https://wa.me/4917641482060?text='+encodeURIComponent(txt);
+  window._sbLead={kind:'calculator',service:(S.svc==='umzug'?'Umzug':(S.svc==='taxi'?'Möbeltaxi':'Entrümpelung')),summary:txt,price:r.lo+'–'+r.hi+' €'};
 }
+el('sb-wa').addEventListener('click',function(){try{fetch('/.netlify/functions/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(window._sbLead||{}),keepalive:true});}catch(e){}});
 render();
 })();
 </script>
@@ -837,6 +839,8 @@ render();
             <div class="space-y-3 text-sm text-slate-300">
                 <p><strong>1. Datenschutz auf einen Blick</strong></p>
                 <p>Die folgenden Hinweise geben einen einfachen Überblick darüber, was mit Ihren personenbezogenen Daten passiert, wenn Sie unsere Website besuchen. Verantwortlicher im Sinne der DSGVO ist Serhii Balytskyi.</p>
+                <p><strong>2. Anfragen über Rechner und Chat</strong></p>
+                <p>Wenn Sie unseren Preisrechner oder den Website-Chat nutzen und eine Anfrage absenden (z. B. per WhatsApp-Button), speichern wir die von Ihnen angegebenen Daten (Art der Leistung, Adressen, Kontaktdaten und Nachrichten) in unserem internen Anfragen-System, um Ihre Anfrage zu bearbeiten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO. Eine Weitergabe an Dritte erfolgt nicht.</p>
             </div>
         </div>
     </div>
@@ -936,7 +940,9 @@ render();
   function setWa(){
     var last=''; for(var i=history.length-1;i>=0;i--){ if(history[i].role==='user'){last=history[i].text;break;} }
     wa.href=T.waBase+encodeURIComponent(T.waText+(last?(' '+last):''));
+    window._sbChatLead={kind:'chat',service:'Заявка из чата',summary:(last||'Заявка из чата сайта').slice(0,400)};
   }
+  wa.addEventListener('click',function(){try{fetch('/.netlify/functions/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(window._sbChatLead||{kind:'chat',service:'Заявка из чата',summary:'Заявка из чата сайта'}),keepalive:true});}catch(e){}});
   function open(){
     panel.classList.add('open'); btn.style.display='none'; document.documentElement.style.overflow='hidden';
     if(!greeted){ greeted=true; addMsg(T.greeting,'bot'); }
