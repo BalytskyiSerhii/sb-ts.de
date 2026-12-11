@@ -31,8 +31,8 @@ NICHT angeboten: Klavier-/Flügeltransport, Antiquitäten/Kunsttransporte, Lager
 
 Bewerte den Lead:
 - score 70-100 ("good"): passt zu Leistungen und Preisen, konkreter Bedarf, realistisches Budget oder Budget offen.
-- score 30-69 ("dubious"): möglich, aber Zweifel — Budget deutlich unter Firmenpreisen, sehr unkonkret, nur 1 Helfer gesucht, Datum lange vorbei, Anfrage wirkt wie Preisvergleich ohne Ernsthaftigkeit.
-- score 0-29 ("junk"): kein echter Bedarf für diese Firma — einzelner Helfer gegen geringe Barzahlung (bis ca. 25 €/Std), Verkauf/Verschenken, Werbung eines Anbieters, Klavier/Antiquitäten/Lagerung, Spam, Test, doppelte Anfrage ohne neuen Inhalt, Leistung wird nicht angeboten.
+- score 30-69 ("dubious"): möglich, aber Zweifel — Budget deutlich unter Firmenpreisen, sehr unkonkret, nur 1 Helfer gesucht, Datum lange vorbei, Anfrage wirkt wie Preisvergleich ohne Ernsthaftigkeit. WICHTIG: Wenige Informationen sind KEIN Ablehnungsgrund. Sucht eine Person erkennbar einen Dienstleister für eine angebotene Leistung (z. B. Möbelmontage, Transport, Umzugshilfe), ist der Lead mindestens "dubious" (40-69), auch wenn Details wie Datum, Budget oder Adresse fehlen — die Firma klärt Details per Nachricht. Fernaufträge, die die Firma an Partner weitergeben kann, sind ebenfalls mindestens "dubious".
+- score 0-29 ("junk"): NUR bei klarem Ausschlussgrund — einzelner Helfer gegen geringe Barzahlung (bis ca. 25 €/Std), Verkauf/Verschenken, Werbung eines Anbieters, Klavier/Antiquitäten/Lagerung, Spam, Test, Leistung wird nicht angeboten, Anfrage ist eindeutig kein Kundenbedarf. Ohne einen solchen klaren Grund niemals unter 30 bewerten.
 Antworte NUR mit JSON, ohne Markdown:
 {"score":0-100,"verdict":"good/dubious/junk","reason":"1 kurzer Satz auf Russisch, warum"}`;
   const user = `Name: ${lead.name || ""}\nLeistung: ${lead.service || ""}\nVon: ${lead.from_addr || ""} Nach: ${lead.to_addr || ""}\nDatum: ${lead.job_date || ""}\nPreis/Budget: ${lead.price || ""}\nQuelle: ${lead.source || ""}\nNotiz: ${String(lead.note || "").slice(0, 1200)}`;
