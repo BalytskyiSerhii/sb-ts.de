@@ -32,7 +32,10 @@ async function sbFetch(path, opts = {}) {
 async function getTenantId() {
   if (tenantIdCache) return tenantIdCache;
   const res = await sbFetch(`tenants?name=eq.${encodeURIComponent(TENANT_NAME)}&select=id`);
-  const rows = await res.json();
+  const text = await res.text();
+  console.log("tenant lookup status", res.status, "body", text.slice(0, 200));
+  let rows = null;
+  try { rows = JSON.parse(text); } catch (e) {}
   if (rows && rows[0]) tenantIdCache = rows[0].id;
   return tenantIdCache;
 }
@@ -114,8 +117,9 @@ exports.handler = async (event) => {
   if (!summary) return { statusCode: 400, headers, body: "{}" };
 
   try {
+    console.log("env check", { url: !!SUPABASE_URL, key: !!SERVICE_KEY, keyLen: SERVICE_KEY ? SERVICE_KEY.length : 0, keyPrefix: SERVICE_KEY ? SERVICE_KEY.slice(0, 12) : null, resend: !!RESEND_KEY, vapid: !!(VAPID_PUBLIC && VAPID_PRIVATE) });
     const tenantId = await getTenantId();
-    if (!tenantId) return { statusCode: 500, headers, body: "{}" };
+    if (!tenantId) { console.error("tenant not found"); return { statusCode: 500, headers, body: "{}" }; }
     const phone = cleanPhone(body.phone);
     if (await alreadyRecent(tenantId, phone)) {
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true, deduped: true }) };
@@ -137,10 +141,11 @@ exports.handler = async (event) => {
       headers: { Prefer: "return=representation" },
       body: JSON.stringify(lead),
     });
-    if (!res.ok) return { statusCode: 502, headers, body: "{}" };
+    if (!res.ok) { console.error("insert failed", res.status, (await res.text()).slice(0, 300)); return { statusCode: 502, headers, body: "{}" }; }
     await Promise.allSettled([sendEmail(lead), sendPush(tenantId, lead)]);
     return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
-  } catch {
+  } catch (e) {
+    console.error("lead handler error", e && e.message, e && e.stack);
     return { statusCode: 500, headers, body: "{}" };
   }
 };
