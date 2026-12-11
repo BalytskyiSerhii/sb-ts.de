@@ -286,18 +286,18 @@ html,body{overflow-x:hidden}
 </style>
 <style id="sb-calc-compact">
 @media (min-width:1024px){
-.sb-hero{height:800px}
-.sb-hero .sb-hero-bg img{object-position:center top}
-#sb-break{min-height:2.5em}
-#preisrechner{padding:1.15rem 1.25rem}
-#preisrechner>div:first-child{margin-bottom:.55rem;padding-bottom:.55rem}
+.sb-hero-bg img{height:920px;object-position:center top}
+#preisrechner{padding:1.15rem 1.25rem;display:grid;grid-template-columns:1fr 1fr;column-gap:1.4rem;align-items:start}
+#preisrechner>div:first-child{grid-column:1/-1;margin-bottom:.55rem;padding-bottom:.55rem}
+#preisrechner>#sb-svc{grid-column:1/-1}
+#preisrechner>.sb-wide{grid-column:1/-1}
 #preisrechner h3{font-size:1.05rem}
 #preisrechner p.text-sm.font-bold{margin-top:.6rem;margin-bottom:.3rem;font-size:.8rem}
 #preisrechner .gap-2{gap:.38rem}
 #preisrechner button{padding:.36rem .58rem;font-size:.78rem;border-radius:.6rem}
 #preisrechner .bg-slate-900{margin-top:.9rem;padding:.9rem 1rem}
 #preisrechner #sb-price{font-size:1.55rem}
-#preisrechner #sb-break{margin-top:.3rem;font-size:.8rem}
+#preisrechner #sb-break{min-height:2.5em;margin-top:.3rem;font-size:.8rem}
 #preisrechner #sb-wa,#preisrechner #sb-cb-btn{margin-top:.6rem;padding:.55rem .85rem;font-size:.85rem}
 #preisrechner .text-xs{margin-top:.45rem}
 }
@@ -353,7 +353,7 @@ html,body{overflow-x:hidden}
     </header>
 
     <!-- HERO SECTION -->
-    <section class="sb-hero relative py-14 lg:py-12 border-b border-slate-200 overflow-hidden bg-slate-900">
+    <section class="sb-hero relative py-14 lg:py-8 border-b border-slate-200 overflow-hidden bg-slate-900">
         <div class="sb-hero-bg absolute inset-0 z-0">
             <picture><source media="(max-width:767px)" srcset="hero_move_mobile.jpg"><img src="hero_move_flip.jpg" alt="Professionelle Umzugshelfer tragen ein Sofa – S&B Transport & Service Nürnberg" fetchpriority="high" class="w-full h-full object-cover opacity-70 lg:opacity-50" style="object-position:center"></picture>
             <div class="absolute inset-0 bg-gradient-to-r from-slate-950/70 via-slate-900/40 to-slate-900/30"></div>
@@ -428,11 +428,11 @@ html,body{overflow-x:hidden}
                     <p class="text-sm font-bold text-slate-800 mt-4 mb-2">Team</p>
                     <div id="sb-team" class="flex flex-wrap gap-2"></div>
                 </div>
-                <p class="text-sm font-bold text-slate-800 mt-4 mb-2">Etagen ohne Aufzug (beide Adressen zusammen)</p>
-                <div id="sb-floors" class="flex flex-wrap gap-2"></div>
-                <p id="sb-dist-label" class="text-sm font-bold text-slate-800 mt-4 mb-2">Entfernung zwischen den Adressen</p>
-                <div id="sb-dist" class="flex flex-wrap gap-2"></div>
-                <div class="mt-5 bg-slate-900 rounded-2xl p-5 sm:p-6 text-white">
+                <div class="sb-cell"><p class="text-sm font-bold text-slate-800 mt-4 mb-2">Etagen ohne Aufzug (beide Adressen zusammen)</p>
+                <div id="sb-floors" class="flex flex-wrap gap-2"></div></div>
+                <div class="sb-wide"><p id="sb-dist-label" class="text-sm font-bold text-slate-800 mt-4 mb-2">Entfernung zwischen den Adressen</p>
+                <div id="sb-dist" class="flex flex-wrap gap-2"></div></div>
+                <div class="sb-wide mt-5 bg-slate-900 rounded-2xl p-5 sm:p-6 text-white">
                     <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Ihre Schätzung</p>
                     <p id="sb-price" class="text-3xl sm:text-4xl font-black mt-1">–</p>
                     <p id="sb-break" class="text-sm text-slate-300 mt-2 leading-relaxed"></p>
@@ -603,9 +603,9 @@ html,body{overflow-x:hidden}
 (function(){
 var L = window.SBCALC_LANG || 'de';
 var T = {
- de:{svcU:'Umzug',svcT:'Möbeltaxi',svcE:'Entrümpelung',size:'Wohnungsgröße',team:'Team',teamAuto:'Automatisch passend',team2:'2 Personen · 100 €/Std.',team3:'3 Personen · 130 €/Std.',team4:'4 Personen · 160 €/Std.',mont:'Möbel-/Küchenmontage',montNone:'Ohne Montage',montS:'Schrank / Bett',montK:'Küche',items:'Wie viele Stücke?',items1:'1 Stück',items23:'2–3 Stücke',items45:'4–5 Stücke',itemsMore:'Mehr als 5',obj:'Was wird geräumt?',objK:'Keller / Garage',obj1:'1-Zimmer-Wohnung',obj2:'2-Zimmer-Wohnung',obj3:'3-Zimmer-Wohnung',objH:'Haus',fill:'Wie voll ist es?',fillL:'Wenig gefüllt',fillN:'Normal gefüllt',fillV:'Sehr voll',floors:'Etagen ohne Aufzug (beide Adressen zusammen)',fl0:'0 · EG / Aufzug',fl1:'1 Etage',fl2:'2 Etagen',fl3:'3 Etagen',fl4:'4+ Etagen',dist:'Entfernung zwischen den Adressen',distE:'Entfernung / Fahrten',dLocal:'Im Ort · bis 15 km',dMid:'15–30 km',dFar:'30–50 km',dFern1:'50–100 km',dFern2:'100–200 km',dFern3:'200–400 km',dFern4:'Über 400 km',travelTxt:'Anfahrt hin und zurück: ca. {h} Std. Fahrzeit (in der Schätzung enthalten)',vol:'Umzugsvolumen ca.',volE:'Räumvolumen ca.',teamTxt2:'2 Personen + Transporter',teamTxt3:'3 Personen + Transporter',teamTxt4:'4 Personen + Transporter',tripsMove:'Fahrten',vehTrailer:'Transporter + Anhänger (inkl.)',veh2:'2 Transporter',perHour:'€/Std.',timeEst:'Geschätzte Arbeitszeit',hours:'Std.',timeFrom:'Die Zeit läuft ab Ankunft am Objekt.',taxiNote:'Mindestbuchung 2 Stunden.',floorAdd:'Etagen ohne Aufzug',beyondNote:'Fernumzug: verbindlicher Festpreis nach Absprache.',dispIncl:'Entsorgung inklusive (geschätzt)',disposal:'Die Entsorgung ist in der Schätzung enthalten (nach Volumen). Sondermüll wie Farben oder Chemikalien nach Absprache.',trips:'Fahrten zum Wertstoffhof',est:'Ihre Schätzung',disc:'Unverbindliche Schätzung nach unseren Stundensätzen. Alle Preise sind Endpreise mit Quittung vor Ort. Den verbindlichen Festpreis erhalten Sie nach Fotos per WhatsApp.',wa:'Schätzung per WhatsApp senden',waU:'Hallo S&B! Ich habe auf Ihrer Website gerechnet: Umzug',waT:'Hallo S&B! Ich habe auf Ihrer Website gerechnet: Möbeltaxi',waE:'Hallo S&B! Ich habe auf Ihrer Website gerechnet: Entrümpelung',waEst:'Schätzung',waPhotos:'Ich sende Fotos für ein genaues Angebot.',sz1:'1 Zimmer · bis 40 m²',sz2:'2 Zimmer · ca. 55 m²',sz3:'3 Zimmer · ca. 75 m²',sz4:'4 Zimmer · ca. 95 m²',szH:'Haus · 5+ Zimmer'},
- en:{svcU:'Move',svcT:'Furniture taxi',svcE:'Clearance',size:'Apartment size',team:'Team',teamAuto:'Best fit automatically',team2:'2 people · €100/hr',team3:'3 people · €130/hr',team4:'4 people · €160/hr',mont:'Furniture / kitchen assembly',montNone:'No assembly',montS:'Wardrobe / bed',montK:'Kitchen',items:'How many items?',items1:'1 item',items23:'2–3 items',items45:'4–5 items',itemsMore:'More than 5',obj:'What needs clearing?',objK:'Cellar / garage',obj1:'1-room apartment',obj2:'2-room apartment',obj3:'3-room apartment',objH:'House',fill:'How full is it?',fillL:'Lightly filled',fillN:'Normally filled',fillV:'Very full',floors:'Floors without a lift (both addresses combined)',fl0:'0 · ground floor / lift',fl1:'1 floor',fl2:'2 floors',fl3:'3 floors',fl4:'4+ floors',dist:'Distance between addresses',distE:'Distance / trips',dLocal:'Local · up to 15 km',dMid:'15–30 km',dFar:'30–50 km',dBeyond:'Over 50 km',vol:'Moving volume approx.',volE:'Clearance volume approx.',teamTxt2:'2 people + van',teamTxt3:'3 people + van',teamTxt4:'4 people + van',tripsMove:'Trips',vehTrailer:'Van + trailer (incl.)',veh2:'2 vans',perHour:'€/hr',timeEst:'Estimated working time',hours:'hrs',timeFrom:'Time runs from arrival at the property.',taxiNote:'Minimum booking 2 hours.',floorAdd:'Floors without a lift',beyondNote:'Over 50 km: fixed price by agreement.',dispIncl:'Disposal included (estimated)',disposal:'Disposal is included in the estimate (by volume). Hazardous waste such as paints or chemicals by agreement.',trips:'Trips to the recycling centre',est:'Your estimate',disc:'Non-binding estimate based on our hourly rates. All prices are final, with a receipt on site. You get a binding fixed price after sending photos on WhatsApp.',wa:'Send estimate via WhatsApp',waU:'Hello S&B! I used the calculator on your website: move',waT:'Hello S&B! I used the calculator on your website: furniture taxi',waE:'Hello S&B! I used the calculator on your website: clearance',waEst:'Estimate',waPhotos:'I will send photos for an exact quote.',sz1:'1 room · up to 40 m²',sz2:'2 rooms · approx. 55 m²',sz3:'3 rooms · approx. 75 m²',sz4:'4 rooms · approx. 95 m²',szH:'House · 5+ rooms'},
- ru:{svcU:'Переезд',svcT:'Грузовое такси',svcE:'Утилизация / вывоз',size:'Размер квартиры',team:'Команда',teamAuto:'Подобрать автоматически',team2:'2 человека · 100 €/час',team3:'3 человека · 130 €/час',team4:'4 человека · 160 €/час',mont:'Сборка мебели / кухни',montNone:'Без сборки',montS:'Шкаф / кровать',montK:'Кухня',items:'Сколько предметов везём?',items1:'1 предмет',items23:'2–3 предмета',items45:'4–5 предметов',itemsMore:'Больше 5',obj:'Что нужно вывезти?',objK:'Подвал / гараж',obj1:'1-комнатная квартира',obj2:'2-комнатная квартира',obj3:'3-комнатная квартира',objH:'Дом',fill:'Насколько всё заполнено?',fillL:'Мало вещей',fillN:'Обычно',fillV:'Очень много',floors:'Этажи без лифта (суммарно обе стороны)',fl0:'0 · 1 этаж / лифт',fl1:'1 этаж',fl2:'2 этажа',fl3:'3 этажа',fl4:'4+ этажа',dist:'Расстояние между адресами',distE:'Расстояние / рейсы',dLocal:'По городу · до 15 км',dMid:'15–30 км',dFar:'30–50 км',dBeyond:'Дальше 50 км',vol:'Объём переезда ≈',volE:'Объём вывоза ≈',teamTxt2:'2 человека + фургон',teamTxt3:'3 человека + фургон',teamTxt4:'4 человека + фургон',tripsMove:'Рейсы',vehTrailer:'Фургон + прицеп (включён)',veh2:'2 фургона',perHour:'€/час',timeEst:'Оценка времени работы',hours:'ч',timeFrom:'Время считается с прибытия на объект.',taxiNote:'Минимум бронирования — 2 часа.',floorAdd:'Этажи без лифта',beyondNote:'Дальше 50 км: точная цена по договорённости.',dispIncl:'Утилизация включена (оценка)',disposal:'Утилизация уже включена в оценку (по объёму). Опасные отходы, например краски или химия, — по договорённости.',trips:'Рейсы на пункт утилизации (Wertstoffhof)',est:'Ваша оценка',disc:'Необязательная оценка по нашим часовым ставкам. Все цены конечные, чек на месте. Точную фиксированную цену вы получите после фото в WhatsApp.',wa:'Отправить расчёт в WhatsApp',waU:'Здравствуйте, S&B! Я посчитал на вашем сайте: переезд',waT:'Здравствуйте, S&B! Я посчитал на вашем сайте: грузовое такси',waE:'Здравствуйте, S&B! Я посчитал на вашем сайте: утилизация',waEst:'Оценка',waPhotos:'Пришлю фото для точного расчёта.',sz1:'1 Zimmer · до 40 m²',sz2:'2 Zimmer · ~55 m²',sz3:'3 Zimmer · ~75 m²',sz4:'4 Zimmer · ~95 m²',szH:'Дом · 5+ Zimmer'}
+ de:{svcU:'Umzug',svcT:'Möbeltaxi',svcE:'Entrümpelung',size:'Wohnungsgröße',team:'Team',teamAuto:'Automatisch passend',team2:'2 Personen',team3:'3 Personen',team4:'4 Personen',team5:'5 Personen',team6:'6 Personen',team8:'8 Personen',teamTxtN:'{n} Personen + Transporter',mont:'Möbel-/Küchenmontage',montNone:'Ohne Montage',montS:'Schrank / Bett',montK:'Küche',items:'Wie viele Stücke?',items1:'1 Stück',items23:'2–3 Stücke',items45:'4–5 Stücke',itemsMore:'Mehr als 5',obj:'Was wird geräumt?',objK:'Keller / Garage',obj1:'1-Zimmer-Wohnung',obj2:'2-Zimmer-Wohnung',obj3:'3-Zimmer-Wohnung',objH:'Haus',fill:'Wie voll ist es?',fillL:'Wenig gefüllt',fillN:'Normal gefüllt',fillV:'Sehr voll',floors:'Etagen ohne Aufzug (beide Adressen zusammen)',fl0:'0 · EG / Aufzug',fl1:'1 Etage',fl2:'2 Etagen',fl3:'3 Etagen',fl4:'4+ Etagen',dist:'Entfernung zwischen den Adressen',distE:'Entfernung / Fahrten',dLocal:'Im Ort · bis 15 km',dMid:'15–30 km',dFar:'30–50 km',dFern1:'50–100 km',dFern2:'100–200 km',dFern3:'200–400 km',dFern4:'Über 400 km',travelTxt:'Anfahrt hin und zurück: ca. {h} Std. Fahrzeit (in der Schätzung enthalten)',vol:'Umzugsvolumen ca.',volE:'Räumvolumen ca.',teamTxt2:'2 Personen + Transporter',teamTxt3:'3 Personen + Transporter',teamTxt4:'4 Personen + Transporter',tripsMove:'Fahrten',vehTrailer:'Transporter + Anhänger (inkl.)',veh2:'2 Transporter',perHour:'€/Std.',timeEst:'Geschätzte Arbeitszeit',hours:'Std.',timeFrom:'Die Zeit läuft ab Ankunft am Objekt.',taxiNote:'Mindestbuchung 2 Stunden.',floorAdd:'Etagen ohne Aufzug',beyondNote:'Fernumzug: verbindlicher Festpreis nach Absprache.',dispIncl:'Entsorgung inklusive (geschätzt)',disposal:'Die Entsorgung ist in der Schätzung enthalten (nach Volumen). Sondermüll wie Farben oder Chemikalien nach Absprache.',trips:'Fahrten zum Wertstoffhof',est:'Ihre Schätzung',disc:'Unverbindliche Schätzung nach unseren Stundensätzen. Alle Preise sind Endpreise mit Quittung vor Ort. Den verbindlichen Festpreis erhalten Sie nach Fotos per WhatsApp.',wa:'Schätzung per WhatsApp senden',waU:'Hallo S&B! Ich habe auf Ihrer Website gerechnet: Umzug',waT:'Hallo S&B! Ich habe auf Ihrer Website gerechnet: Möbeltaxi',waE:'Hallo S&B! Ich habe auf Ihrer Website gerechnet: Entrümpelung',waEst:'Schätzung',waPhotos:'Ich sende Fotos für ein genaues Angebot.',sz1:'1 Zimmer · bis 40 m²',sz2:'2 Zimmer · ca. 55 m²',sz3:'3 Zimmer · ca. 75 m²',sz4:'4 Zimmer · ca. 95 m²',szH:'Haus · 5+ Zimmer'},
+ en:{svcU:'Move',svcT:'Furniture taxi',svcE:'Clearance',size:'Apartment size',team:'Team',teamAuto:'Best fit automatically',team2:'2 people',team3:'3 people',team4:'4 people',team5:'5 people',team6:'6 people',team8:'8 people',teamTxtN:'{n} people + van',mont:'Furniture / kitchen assembly',montNone:'No assembly',montS:'Wardrobe / bed',montK:'Kitchen',items:'How many items?',items1:'1 item',items23:'2–3 items',items45:'4–5 items',itemsMore:'More than 5',obj:'What needs clearing?',objK:'Cellar / garage',obj1:'1-room apartment',obj2:'2-room apartment',obj3:'3-room apartment',objH:'House',fill:'How full is it?',fillL:'Lightly filled',fillN:'Normally filled',fillV:'Very full',floors:'Floors without a lift (both addresses combined)',fl0:'0 · ground floor / lift',fl1:'1 floor',fl2:'2 floors',fl3:'3 floors',fl4:'4+ floors',dist:'Distance between addresses',distE:'Distance / trips',dLocal:'Local · up to 15 km',dMid:'15–30 km',dFar:'30–50 km',dBeyond:'Over 50 km',vol:'Moving volume approx.',volE:'Clearance volume approx.',teamTxt2:'2 people + van',teamTxt3:'3 people + van',teamTxt4:'4 people + van',tripsMove:'Trips',vehTrailer:'Van + trailer (incl.)',veh2:'2 vans',perHour:'€/hr',timeEst:'Estimated working time',hours:'hrs',timeFrom:'Time runs from arrival at the property.',taxiNote:'Minimum booking 2 hours.',floorAdd:'Floors without a lift',beyondNote:'Over 50 km: fixed price by agreement.',dispIncl:'Disposal included (estimated)',disposal:'Disposal is included in the estimate (by volume). Hazardous waste such as paints or chemicals by agreement.',trips:'Trips to the recycling centre',est:'Your estimate',disc:'Non-binding estimate based on our hourly rates. All prices are final, with a receipt on site. You get a binding fixed price after sending photos on WhatsApp.',wa:'Send estimate via WhatsApp',waU:'Hello S&B! I used the calculator on your website: move',waT:'Hello S&B! I used the calculator on your website: furniture taxi',waE:'Hello S&B! I used the calculator on your website: clearance',waEst:'Estimate',waPhotos:'I will send photos for an exact quote.',sz1:'1 room · up to 40 m²',sz2:'2 rooms · approx. 55 m²',sz3:'3 rooms · approx. 75 m²',sz4:'4 rooms · approx. 95 m²',szH:'House · 5+ rooms'},
+ ru:{svcU:'Переезд',svcT:'Грузовое такси',svcE:'Утилизация / вывоз',size:'Размер квартиры',team:'Команда',teamAuto:'Подобрать автоматически',team2:'2 человека',team3:'3 человека',team4:'4 человека',team5:'5 человек',team6:'6 человек',team8:'8 человек',teamTxtN:'{n} чел. + фургон',mont:'Сборка мебели / кухни',montNone:'Без сборки',montS:'Шкаф / кровать',montK:'Кухня',items:'Сколько предметов везём?',items1:'1 предмет',items23:'2–3 предмета',items45:'4–5 предметов',itemsMore:'Больше 5',obj:'Что нужно вывезти?',objK:'Подвал / гараж',obj1:'1-комнатная квартира',obj2:'2-комнатная квартира',obj3:'3-комнатная квартира',objH:'Дом',fill:'Насколько всё заполнено?',fillL:'Мало вещей',fillN:'Обычно',fillV:'Очень много',floors:'Этажи без лифта (суммарно обе стороны)',fl0:'0 · 1 этаж / лифт',fl1:'1 этаж',fl2:'2 этажа',fl3:'3 этажа',fl4:'4+ этажа',dist:'Расстояние между адресами',distE:'Расстояние / рейсы',dLocal:'По городу · до 15 км',dMid:'15–30 км',dFar:'30–50 км',dBeyond:'Дальше 50 км',vol:'Объём переезда ≈',volE:'Объём вывоза ≈',teamTxt2:'2 человека + фургон',teamTxt3:'3 человека + фургон',teamTxt4:'4 человека + фургон',tripsMove:'Рейсы',vehTrailer:'Фургон + прицеп (включён)',veh2:'2 фургона',perHour:'€/час',timeEst:'Оценка времени работы',hours:'ч',timeFrom:'Время считается с прибытия на объект.',taxiNote:'Минимум бронирования — 2 часа.',floorAdd:'Этажи без лифта',beyondNote:'Дальше 50 км: точная цена по договорённости.',dispIncl:'Утилизация включена (оценка)',disposal:'Утилизация уже включена в оценку (по объёму). Опасные отходы, например краски или химия, — по договорённости.',trips:'Рейсы на пункт утилизации (Wertstoffhof)',est:'Ваша оценка',disc:'Необязательная оценка по нашим часовым ставкам. Все цены конечные, чек на месте. Точную фиксированную цену вы получите после фото в WhatsApp.',wa:'Отправить расчёт в WhatsApp',waU:'Здравствуйте, S&B! Я посчитал на вашем сайте: переезд',waT:'Здравствуйте, S&B! Я посчитал на вашем сайте: грузовое такси',waE:'Здравствуйте, S&B! Я посчитал на вашем сайте: утилизация',waEst:'Оценка',waPhotos:'Пришлю фото для точного расчёта.',sz1:'1 Zimmer · до 40 m²',sz2:'2 Zimmer · ~55 m²',sz3:'3 Zimmer · ~75 m²',sz4:'4 Zimmer · ~95 m²',szH:'Дом · 5+ Zimmer'}
 }[L];
 var S={svc:'umzug',size:'2z',team:'auto',mont:'none',items:'1',obj:'2z',fill:'normal',floors:0,dist:'local'};
 var sizes={'1z':{v:13,h2:[3,4],h3:[2.5,3.5],h4:[2,3]},'2z':{v:22,h2:[4.5,6],h3:[3.5,4.5],h4:[3,4]},'3z':{v:30,h2:[7.5,9.5],h3:[6,8],h4:[5.5,7]},'4z':{v:40,h2:[10,13],h3:[8,10.5],h4:[7,9]},'haus':{v:55,h2:[13,17],h3:[10,13],h4:[8.5,11]}};
@@ -635,18 +635,19 @@ function calc(){
   }
   if(S.svc==='entruempelung'){
     var vol=Math.round(objs[S.obj].v*fills[S.fill]);
-    var crewE = S.team==='4'?4:(S.team==='3'?3:(S.team==='2'?2:(vol>35?4:(vol>20?3:2))));
-    var thr = crewE===4?11:(crewE===3?8.5:6);
+    var crewE = S.team==='auto'?(vol>45?6:(vol>35?4:(vol>20?3:2))):parseInt(S.team);
+    var thr = {2:6,3:8.5,4:11,5:13,6:15,8:18}[crewE];
     var trips=Math.max(1,Math.ceil(vol/15));
     var base=(vol/thr)*(1+S.floors*0.10)+trips*d.trip;
     var lo=Math.max(2,base*0.85), hi=Math.max(lo,base*1.15);
-    var rate=crewE===4?160:(crewE===3?130:100);
+    var rate={2:100,3:130,4:160,5:190,6:220,8:280}[crewE];
     var disp=[eur(vol*25),eur(vol*40)];
     return {lo:eur(lo*rate)+disp[0],hi:eur(hi*rate)+disp[1],h:[lo,hi],rate:rate,team:crewE,vol:vol,trips:trips,disp:disp};
   }
   var sz=sizes[S.size];
-  var crewU = S.team==='4'?4:(S.team==='3'?3:(S.team==='2'?2:(S.size==='1z'?2:(S.size==='2z'?3:4))));
-  var b=crewU===4?sz.h4:(crewU===3?sz.h3:sz.h2);
+  var crewU = S.team==='auto'?(S.size==='1z'?2:(S.size==='2z'?3:(S.size==='3z'?4:6))):parseInt(S.team);
+  var cf={4:1,5:0.85,6:0.75,8:0.62}[crewU]||1;
+  var b=crewU===2?sz.h2:(crewU===3?sz.h3:[sz.h4[0]*cf,sz.h4[1]*cf]);
   var f=1+S.floors*0.10;
   var veh = sz.v>24?2:(sz.v>15?1:0);
   var cap = veh===2?30:(veh===1?24:15);
@@ -654,13 +655,13 @@ function calc(){
   var extraTrip=(rounds-1)*(0.9+2*d.km/80);
   var vehFee = veh===2 ? 110 + (d.travel?eur(0.4*2*d.km):0) : 0;
   var lo2=b[0]*f+d.add+extraTrip+monts[S.mont][0], hi2=b[1]*f+d.add+extraTrip+monts[S.mont][1];
-  var rate2=crewU===4?160:(crewU===3?130:100);
+  var rate2={2:100,3:130,4:160,5:190,6:220,8:280}[crewU];
   return {lo:eur(lo2*rate2)+vehFee,hi:eur(hi2*rate2)+vehFee,h:[lo2,hi2],rate:rate2,team:crewU,vol:sz.v,trips:rounds,veh:veh,vehFee:vehFee};
 }
 function render(){
   btns('sb-svc',[{k:'umzug',t:T.svcU},{k:'taxi',t:T.svcT},{k:'entruempelung',t:T.svcE}],'svc');
   btns('sb-size',[{k:'1z',t:T.sz1},{k:'2z',t:T.sz2},{k:'3z',t:T.sz3},{k:'4z',t:T.sz4},{k:'haus',t:T.szH}],'size');
-  btns('sb-team',[{k:'auto',t:T.teamAuto},{k:'2',t:T.team2},{k:'3',t:T.team3},{k:'4',t:T.team4}],'team');
+  btns('sb-team',[{k:'auto',t:T.teamAuto},{k:'2',t:T.team2},{k:'3',t:T.team3},{k:'4',t:T.team4},{k:'5',t:T.team5},{k:'6',t:T.team6},{k:'8',t:T.team8}],'team');
   btns('sb-mont',[{k:'none',t:T.montNone},{k:'schrank',t:T.montS},{k:'kueche',t:T.montK}],'mont');
   btns('sb-items',[{k:'1',t:T.items1},{k:'23',t:T.items23},{k:'45',t:T.items45},{k:'more',t:T.itemsMore}],'items');
   btns('sb-obj',[{k:'keller',t:T.objK},{k:'1z',t:T.obj1},{k:'2z',t:T.obj2},{k:'3z',t:T.obj3},{k:'haus',t:T.objH}],'obj');
@@ -674,7 +675,7 @@ function render(){
   el('sb-dist-label').textContent=S.svc==='entruempelung'?T.distE:T.dist;
   var r=calc();
   var lines=[];
-  var teamTxt=r.team===4?T.teamTxt4:(r.team===3?T.teamTxt3:T.teamTxt2);
+  var teamTxt=T.teamTxtN.replace('{n}',r.team);
   if(S.svc==='umzug'){ lines.push(T.vol+' '+r.vol+' m³ · '+teamTxt+' · '+r.rate+' '+T.perHour); if(r.veh===1){ lines.push(T.vehTrailer); } if(r.veh===2){ lines.push(T.veh2+': +'+r.vehFee+' €'); } if(r.trips>1){ lines.push(T.tripsMove+': '+r.trips); } }
   if(S.svc==='entruempelung'){ lines.push(T.volE+' '+r.vol+' m³ · '+teamTxt+' · '+r.rate+' '+T.perHour); lines.push(T.trips+': '+r.trips); lines.push(T.dispIncl+': '+r.disp[0]+'–'+r.disp[1]+' €'); }
   if(S.svc==='taxi'){ lines.push(teamTxt+' · 89 '+T.perHour+' · '+T.taxiNote); }
