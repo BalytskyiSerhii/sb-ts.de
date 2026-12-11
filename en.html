@@ -420,6 +420,7 @@ html,body{overflow-x:hidden}
                     <p id="sb-disposal" class="text-sm text-amber-300 mt-2" style="display:none"></p>
                     <p class="text-xs text-slate-400 mt-3 leading-relaxed">Non-binding estimate based on our hourly rates. All prices are final, with a receipt on site. You get a binding fixed price after sending photos on WhatsApp.</p>
                     <a id="sb-wa" href="https://wa.me/4917641482060" target="_blank" rel="noopener" class="inline-block mt-4 bg-green-500 hover:bg-green-600 text-white font-bold rounded-xl px-5 py-3 transition">Send estimate via WhatsApp</a>
+                    <button id="sb-cb-btn" type="button" class="inline-block mt-4 ml-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl px-5 py-3 transition">📞 Request a callback</button>
                     <p class="text-xs text-slate-500 mt-3">We usually reply within a few hours. Our AI assistant answers instantly – even outside business hours.</p>
                 </div>
                 </div>
@@ -892,6 +893,7 @@ render();
   </form>
   <div class="px-3 pb-3">
     <a id="sb-chat-wa" href="https://wa.me/4917641482060?text=Hello%20S&B%20Transport%20&%20Service,%20I%20have%20a%20question%20from%20your%20website%20chat." target="_blank" rel="noopener" class="flex items-center justify-center gap-2 bg-green-500 hover:bg-green-400 text-white font-bold py-2.5 rounded-full text-sm"><i class="fa-brands fa-whatsapp text-lg"></i>Continue on WhatsApp</a>
+    <button id="sb-cb-chat-btn" type="button" class="w-full mt-2 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-full text-sm">📞 Callback instead of WhatsApp</button>
     <p class="text-[11px] text-slate-400 text-center mt-2 leading-snug">AI chat: messages and photos are sent to Google (Gemini) to generate replies. Prices are estimates.</p>
   </div>
 </div>
@@ -1003,5 +1005,104 @@ render();
 <script>
 (function(){var s=document.getElementById('sb-teaser-slider');if(!s)return;s.scrollLeft=0;var p=document.getElementById('sb-teaser-prev'),n=document.getElementById('sb-teaser-next');function step(){return Math.min(s.clientWidth*0.85,360);}if(p)p.addEventListener('click',function(){s.scrollBy({left:-step(),behavior:'smooth'});});if(n)n.addEventListener('click',function(){s.scrollBy({left:step(),behavior:'smooth'});});})();
 </script>
+
+<!-- sb-callback -->
+<div id="sb-cb-overlay" style="display:none" class="fixed inset-0 z-[90] bg-black/60 items-end sm:items-center justify-center p-0 sm:p-4">
+  <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl p-6 relative max-h-[92vh] overflow-y-auto">
+    <button id="sb-cb-close" type="button" aria-label="Close" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">×</button>
+    <div id="sb-cb-form-wrap">
+      <h3 class="text-xl font-black text-slate-900 pr-8">We'll call you back</h3>
+      <p class="text-sm text-slate-600 mt-1">Just your name and number – we'll get back to you with a fixed price. Free and non-binding.</p>
+      <div id="sb-cb-summary" class="hidden mt-3 text-xs bg-sky-50 border border-sky-100 text-sky-900 rounded-xl px-3 py-2"></div>
+      <form id="sb-cb-form" class="mt-4 space-y-3">
+        <input id="sb-cb-name" type="text" autocomplete="name" maxlength="80" placeholder="Your name" class="w-full border border-slate-300 rounded-xl px-4 py-3 text-base outline-none focus:border-blue-500">
+        <input id="sb-cb-phone" type="tel" autocomplete="tel" maxlength="25" required placeholder="Phone number *" class="w-full border border-slate-300 rounded-xl px-4 py-3 text-base outline-none focus:border-blue-500">
+        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide">Best time to call?</label>
+        <select id="sb-cb-when" class="w-full border border-slate-300 rounded-xl px-4 py-3 text-base outline-none focus:border-blue-500 bg-white">
+          <option value="asap">As soon as possible</option><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option>
+        </select>
+        <input id="sb-cb-msg" type="text" maxlength="300" placeholder="Short message (optional)" class="w-full border border-slate-300 rounded-xl px-4 py-3 text-base outline-none focus:border-blue-500">
+        <label class="flex items-start gap-2 text-xs text-slate-600"><input id="sb-cb-consent" type="checkbox" required class="mt-0.5 w-4 h-4 shrink-0"><span>I agree to my data being processed so you can contact me.</span></label>
+        <button id="sb-cb-submit" type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl px-5 py-3.5 text-base transition">Request callback</button>
+        <p id="sb-cb-err" class="hidden text-sm text-red-600"></p>
+      </form>
+    </div>
+    <div id="sb-cb-done" class="hidden text-center py-6">
+      <div class="text-4xl mb-3">✅</div>
+      <p class="font-bold text-slate-900">Thank you! We'll be in touch shortly.</p>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var T={sending:"Sending…",err:"Please check your phone number and try again.",sumCb:"Callback request from the website"};
+  var overlay=document.getElementById('sb-cb-overlay');
+  var shown=false, calcTouched=false;
+  function track(n){try{if(window.umami)umami.track(n)}catch(e){}}
+  function openCb(source){
+    if(shown)return; shown=true;
+    overlay.style.display='flex'; document.documentElement.style.overflow='hidden';
+    var sum=document.getElementById('sb-cb-summary');
+    var lead=(source==='chat'?window._sbChatLead:window._sbLead)||window._sbLead||window._sbChatLead;
+    if(lead&&lead.summary){sum.textContent=lead.summary;sum.classList.remove('hidden');}
+    track('callback-opened');
+    setTimeout(function(){var p=document.getElementById('sb-cb-phone');if(p)p.focus();},80);
+  }
+  function closeCb(){overlay.style.display='none';document.documentElement.style.overflow='';shown=false;}
+  window.sbOpenCallback=openCb;
+  document.getElementById('sb-cb-close').addEventListener('click',closeCb);
+  overlay.addEventListener('click',function(e){if(e.target===overlay)closeCb();});
+  var calcBtn=document.getElementById('sb-cb-btn');
+  if(calcBtn)calcBtn.addEventListener('click',function(){openCb('calculator');});
+  var chatBtn=document.getElementById('sb-cb-chat-btn');
+  if(chatBtn)chatBtn.addEventListener('click',function(){openCb('chat');});
+  // gentle auto-show: once per session, 25s after the visitor first changes the calculator
+  var calcRoot=document.getElementById('sb-wa');
+  if(calcRoot){var cc=calcRoot;for(var i=0;i<6&&cc;i++){cc=cc.parentElement;if(cc&&cc.querySelector&&cc.querySelector('#sb-svc')){cc.id='sb-calc-card';break;}}}
+  if(calcRoot){
+    document.addEventListener('change',function(e){
+      if(calcTouched)return;
+      if(e.target&&e.target.closest&&e.target.closest('#sb-calc-card')){
+        calcTouched=true;
+        setTimeout(function(){
+          try{if(sessionStorage.getItem('sb_cb_auto'))return;sessionStorage.setItem('sb_cb_auto','1');}catch(err){}
+          openCb('calculator');
+        },25000);
+      }
+    });
+  }
+  document.getElementById('sb-cb-form').addEventListener('submit',function(e){
+    e.preventDefault();
+    var phone=document.getElementById('sb-cb-phone').value.trim();
+    var digits=phone.replace(/[^\d+]/g,'');
+    var errEl=document.getElementById('sb-cb-err');
+    if(digits.length<6){errEl.textContent=T.err;errEl.classList.remove('hidden');return;}
+    errEl.classList.add('hidden');
+    var btn=document.getElementById('sb-cb-submit');btn.disabled=true;btn.textContent=T.sending;
+    var base=window._sbLead||window._sbChatLead||{};
+    var when=document.getElementById('sb-cb-when').value;
+    var msg=document.getElementById('sb-cb-msg').value.trim();
+    var summary=(base.summary?base.summary+' | ':'')+T.sumCb+' | '+when+(msg?' | '+msg:'');
+    fetch('/.netlify/functions/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      kind:'callback',
+      name:document.getElementById('sb-cb-name').value.trim()||undefined,
+      phone:phone,
+      service:base.service||'Обратный звонок',
+      summary:summary.slice(0,600),
+      price:base.price||undefined
+    })}).then(function(r){
+      if(!r.ok)throw new Error('bad');
+      document.getElementById('sb-cb-form-wrap').classList.add('hidden');
+      document.getElementById('sb-cb-done').classList.remove('hidden');
+      track('callback-submitted');
+      setTimeout(closeCb,3500);
+    }).catch(function(){
+      btn.disabled=false;btn.textContent='Request callback';
+      errEl.textContent=T.err;errEl.classList.remove('hidden');
+    });
+  });
+})();
+</script>
+
 </body>
 </html>
