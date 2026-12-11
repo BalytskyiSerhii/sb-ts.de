@@ -281,6 +281,26 @@ exports.handler = async (event) => {
   }
 
   const lastUser = [...incoming].reverse().find((m) => m && m.role !== "assistant");
+  // Auto-lead: if the visitor shared a phone or email, store the inquiry in the tracker.
+  try {
+    const allUserText = incoming.filter((m) => m && m.role !== "assistant").map((m) => m.text || "").join(" ");
+    const phoneMatch = allUserText.match(/(\+?\d[\d\s\-()]{6,}\d)/);
+    const emailMatch = allUserText.match(/[\w.+-]+@[\w-]+\.[\w.]+/);
+    if ((phoneMatch || emailMatch) && process.env.URL) {
+      const lastTexts = incoming.filter((m) => m && m.role !== "assistant").slice(-3).map((m) => m.text || "").join(" | ").slice(0, 500);
+      fetch(`${process.env.URL}/.netlify/functions/lead`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "chat",
+          service: "Заявка из чата",
+          summary: "Чат: " + lastTexts,
+          phone: phoneMatch ? phoneMatch[1] : null,
+          name: emailMatch ? emailMatch[0] : undefined,
+        }),
+      }).catch(() => {});
+    }
+  } catch (e) {}
   const sysPrompt = systemPromptFor(detectLang(lastUser && lastUser.text, payload.lang));
   try {
     let data = await callGemini(contents, sysPrompt);
