@@ -124,9 +124,9 @@ function calculatePrice(a) {
     const volMap = { keller: 8, "1zimmer": 12, "2zimmer": 20, "3zimmer": 28, haus: 45 };
     const fillMap = { leicht: 0.6, normal: 1.0, voll: 1.4 };
     const vol = (volMap[a.size] || 20) * (fillMap[a.fill] || 1.0);
-    const crew = vol > 35 ? 4 : vol > 20 ? 3 : 2;
-    const rate = crew === 4 ? 160 : crew === 3 ? 130 : 100;
-    const loadRate = crew === 4 ? 11 : crew === 3 ? 8.5 : 6;
+    const crew = vol > 45 ? 6 : vol > 35 ? 4 : vol > 20 ? 3 : 2;
+    const rate = { 2: 100, 3: 130, 4: 160, 6: 220 }[crew];
+    const loadRate = { 2: 6, 3: 8.5, 4: 11, 6: 15 }[crew];
     const trips = Math.max(1, Math.ceil(vol / 15));
     const tripTime = { stadt: 0.6, "15-30": 0.8, "30-50": 1.0, "50-100": 1.4, "100-200": 1.6, "200-400": 1.8, "ueber-400": 2.0 }[dist] || 0.6;
     let hours = (vol / loadRate) * (1 + floors * 0.1) + trips * tripTime;
@@ -152,12 +152,13 @@ function calculatePrice(a) {
   const volMap = { "1zimmer": 13, "2zimmer": 22, "3zimmer": 30, "4zimmer": 40, haus: 55 };
   const size = a.size || "2zimmer";
   const vol = volMap[size] || 22;
-  const crew = size === "1zimmer" ? 2 : size === "2zimmer" ? 3 : 4;
-  const rate = crew === 4 ? 160 : crew === 3 ? 130 : 100;
+  const crew = size === "1zimmer" ? 2 : size === "2zimmer" ? 3 : size === "3zimmer" ? 4 : 6;
+  const rate = { 2: 100, 3: 130, 4: 160, 6: 220 }[crew];
   const base2 = { "1zimmer": [3, 4], "2zimmer": [4.5, 6], "3zimmer": [7.5, 9.5], "4zimmer": [10, 13], haus: [13, 17] };
   const base3 = { "1zimmer": [2.5, 3.5], "2zimmer": [3.5, 4.5], "3zimmer": [6, 8], "4zimmer": [8, 10.5], haus: [10, 13] };
   const base4 = { "1zimmer": [2, 3], "2zimmer": [3, 4], "3zimmer": [5.5, 7], "4zimmer": [7, 9], haus: [8.5, 11] };
-  const base = (crew === 4 ? base4 : crew === 3 ? base3 : base2)[size] || [4.5, 6];
+  const baseRaw = (crew >= 4 ? base4 : crew === 3 ? base3 : base2)[size] || [4.5, 6];
+  const base = crew === 6 ? [baseRaw[0] * 0.75, baseRaw[1] * 0.75] : baseRaw;
   let lo = base[0] * (1 + floors * 0.1);
   let hi = base[1] * (1 + floors * 0.1);
   if (a.montage === "schrank_bett") { lo += 1; hi += 1.5; }
