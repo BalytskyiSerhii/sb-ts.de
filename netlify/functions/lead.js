@@ -29,15 +29,24 @@ async function sbFetch(path, opts = {}) {
   return res;
 }
 
-async function getTenantId() {
-  if (tenantIdCache) return tenantIdCache;
-  const res = await sbFetch(`tenants?name=eq.${encodeURIComponent(TENANT_NAME)}&select=id`);
+async function getTenant(slug) {
+  const q = slug
+    ? `tenants?slug=eq.${encodeURIComponent(slug)}&select=id,name,settings,active`
+    : `tenants?name=eq.${encodeURIComponent(TENANT_NAME)}&select=id,name,settings,active`;
+  const res = await sbFetch(q);
   const text = await res.text();
-  console.log("tenant lookup status", res.status, "body", text.slice(0, 200));
   let rows = null;
   try { rows = JSON.parse(text); } catch (e) {}
-  if (rows && rows[0]) tenantIdCache = rows[0].id;
-  return tenantIdCache;
+  if (rows && rows[0] && rows[0].active !== false) return rows[0];
+  return null;
+}
+async function getNotifyEmails(tenantId) {
+  try {
+    const res = await sbFetch(`profiles?tenant_id=eq.${tenantId}&select=email`);
+    const rows = await res.json();
+    const emails = (Array.isArray(rows) ? rows : []).map(r => r.email).filter(Boolean).slice(0, 5);
+    return emails.length ? emails : [NOTIFY_EMAIL];
+  } catch { return [NOTIFY_EMAIL]; }
 }
 
 function cleanPhone(p) {
@@ -56,7 +65,7 @@ async function alreadyRecent(tenantId, phone) {
   return Array.isArray(rows) && rows.length > 0;
 }
 
-async function sendEmail(lead) {
+async function sendEmail(lead, toEmails) {
   if (!RESEND_KEY) return;
   const subject = `Новый лид: ${lead.service || "Заявка"}${lead.price ? " · " + lead.price : ""}`;
   const lines = [
@@ -72,7 +81,7 @@ async function sendEmail(lead) {
     headers: { Authorization: `Bearer ${RESEND_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: "S&B Tracker <leads@sb-ts.de>",
-      to: [NOTIFY_EMAIL],
+      to: (toEmails && toEmails.length ? toEmails : [NOTIFY_EMAIL]),
       subject,
       html: lines.join("<br>"),
     }),
@@ -112,13 +121,15 @@ exports.handler = async (event) => {
   } catch {
     return { statusCode: 400, headers, body: "{}" };
   }
-  const kind = body.kind === "chat" ? "chat" : body.kind === "callback" ? "callback" : "calculator";
+  const kind = body.kind === "chat" ? "chat" : body.kind === "callback" ? "callback" : body.kind === "form" ? "form" : "calculator";
+  const tenantSlug = typeof body.tenant_slug === "string" ? body.tenant_slug.trim().toLowerCase().slice(0, 60) : "";
   const summary = String(body.summary || "").slice(0, 600);
   if (!summary) return { statusCode: 400, headers, body: "{}" };
 
   try {
     console.log("env check", { url: !!SUPABASE_URL, key: !!SERVICE_KEY, keyLen: SERVICE_KEY ? SERVICE_KEY.length : 0, keyPrefix: SERVICE_KEY ? SERVICE_KEY.slice(0, 12) : null, resend: !!RESEND_KEY, vapid: !!(VAPID_PUBLIC && VAPID_PRIVATE) });
-    const tenantId = await getTenantId();
+    const tenant = await getTenant(tenantSlug);
+    const tenantId = tenant ? tenant.id : null;
     if (!tenantId) { console.error("tenant not found"); return { statusCode: 500, headers, body: "{}" }; }
     const phone = cleanPhone(body.phone);
     if (await alreadyRecent(tenantId, phone)) {
@@ -133,7 +144,8 @@ exports.handler = async (event) => {
       to_addr: body.to_addr ? String(body.to_addr).slice(0, 120) : null,
       price: body.price ? String(body.price).slice(0, 80) : null,
       status: "new",
-      source: kind === "chat" ? "ИИ-чат сайта" : kind === "callback" ? "Обратный звонок с сайта" : "Калькулятор сайта",
+      source: kind === "chat" ? "ИИ-чат сайта" : kind === "callback" ? "Обратный звонок с сайта" : kind === "form" ? "Форма заявки" : "Калькулятор сайта",
+      source_url: typeof body.page_url === "string" ? body.page_url.slice(0, 300) : null,
       note: summary,
     };
     const res = await sbFetch("leads", {
@@ -142,7 +154,7 @@ exports.handler = async (event) => {
       body: JSON.stringify(lead),
     });
     if (!res.ok) { console.error("insert failed", res.status, (await res.text()).slice(0, 300)); return { statusCode: 502, headers, body: "{}" }; }
-    await Promise.allSettled([sendEmail(lead), sendPush(tenantId, lead)]);
+    await Promise.allSettled([sendEmail(lead, await getNotifyEmails(tenantId)), sendPush(tenantId, lead)]);
     return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
   } catch (e) {
     console.error("lead handler error", e && e.message, e && e.stack);
