@@ -109,7 +109,7 @@ exports.handler = async (event) => {
   } catch {
     return { statusCode: 400, headers, body: "{}" };
   }
-  const kind = body.kind === "chat" ? "chat" : "calculator";
+  const kind = body.kind === "chat" ? "chat" : body.kind === "callback" ? "callback" : "calculator";
   const summary = String(body.summary || "").slice(0, 600);
   if (!summary) return { statusCode: 400, headers, body: "{}" };
 
@@ -124,12 +124,12 @@ exports.handler = async (event) => {
       tenant_id: tenantId,
       name: String(body.name || "Заявка с сайта").slice(0, 80),
       phone,
-      service: String(body.service || (kind === "chat" ? "Заявка из чата" : "Заявка с калькулятора")).slice(0, 80),
+      service: String(body.service || (kind === "chat" ? "Заявка из чата" : kind === "callback" ? "Обратный звонок" : "Заявка с калькулятора")).slice(0, 80),
       from_addr: body.from_addr ? String(body.from_addr).slice(0, 120) : null,
       to_addr: body.to_addr ? String(body.to_addr).slice(0, 120) : null,
       price: body.price ? String(body.price).slice(0, 80) : null,
       status: "new",
-      source: kind === "chat" ? "ИИ-чат сайта" : "Калькулятор сайта",
+      source: kind === "chat" ? "ИИ-чат сайта" : kind === "callback" ? "Обратный звонок с сайта" : "Калькулятор сайта",
       note: summary,
     };
     const res = await sbFetch("leads", {
