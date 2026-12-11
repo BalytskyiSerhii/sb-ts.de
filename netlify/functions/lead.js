@@ -121,7 +121,7 @@ exports.handler = async (event) => {
   } catch {
     return { statusCode: 400, headers, body: "{}" };
   }
-  const kind = body.kind === "chat" ? "chat" : body.kind === "callback" ? "callback" : body.kind === "form" ? "form" : "calculator";
+  const kind = body.kind === "chat" ? "chat" : body.kind === "callback" ? "callback" : body.kind === "form" ? "form" : body.kind === "notify" ? "notify" : "calculator";
   const tenantSlug = typeof body.tenant_slug === "string" ? body.tenant_slug.trim().toLowerCase().slice(0, 60) : "";
   const summary = String(body.summary || "").slice(0, 600);
   if (!summary) return { statusCode: 400, headers, body: "{}" };
@@ -131,6 +131,11 @@ exports.handler = async (event) => {
     const tenant = await getTenant(tenantSlug);
     const tenantId = tenant ? tenant.id : null;
     if (!tenantId) { console.error("tenant not found"); return { statusCode: 500, headers, body: "{}" }; }
+    if (kind === "notify") {
+      const nLead = { service: String(body.service || "Переданный лид").slice(0, 80), from_addr: body.from_addr ? String(body.from_addr).slice(0, 120) : null, to_addr: body.to_addr ? String(body.to_addr).slice(0, 120) : null, price: body.price ? String(body.price).slice(0, 80) : null, phone: cleanPhone(body.phone), note: summary };
+      await Promise.allSettled([sendEmail(nLead, await getNotifyEmails(tenantId)), sendPush(tenantId, nLead)]);
+      return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
+    }
     const phone = cleanPhone(body.phone);
     if (await alreadyRecent(tenantId, phone)) {
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true, deduped: true }) };
