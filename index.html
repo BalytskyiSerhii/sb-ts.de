@@ -1089,7 +1089,7 @@ render();
       openCb(source);
     },20000);
   }
-  document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('#sb-calc-card')){calcTouched=true;cbInterest('calculator');}});
+  document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('#sb-calc-card')){calcTouched=true;cbInterest('calculator');}},true);
   var chatForm=document.getElementById('sb-chat-form');
   if(chatForm)chatForm.addEventListener('submit',function(){cbInterest('chat');});
   var chatAttach=document.getElementById('sb-chat-attach');
