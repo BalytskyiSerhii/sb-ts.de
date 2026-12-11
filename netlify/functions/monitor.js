@@ -65,6 +65,7 @@ Akzeptierte Kundensprachen: ${langs}. Zusätzliche Schlüsselwörter des Partner
 Bewerte die folgende Anzeige:
 - relevant=true nur, wenn eine Privatperson oder Firma einen AUSFÜHRENDEN für eine der angebotenen Leistungen SUCHT (Umzugshilfe, Möbeltransport, Montage, Entrümpelung, Kurier usw.).
 - relevant=false, wenn die Anzeige selbst eine Leistung ANBIETET (Werbung eines Anbieters), etwas verkauft, verschenkt, eine Wohnung/einen Job anbietet oder thematisch nicht passt.
+- Die Firma verkauft professionelle Teams (2+ Personen mit Transporter, Stundensätze ab 89 €), KEINE einzelnen privaten Helfer. Sucht jemand nur 1 Helfer gegen geringe Barzahlung (z. B. bis ca. 25 €/Stunde, "Bezahlung Verhandlungsbasis" für eine Person, Helfer ohne Fahrzeug/Team), ist das kein passender Lead: relevant=false oder score unter 40. Sucht der Kunde dagegen ein Team, eine Firma, Transporter mit Fahrer/Team oder nennt ein Budget ab ca. 150 € für eine Leistung, ist es relevant.
 - score: 0-100, wie sicher und passend der Lead ist (Leistung passt, Ort im Gebiet, Anfrage konkret und aktuell).
 Antworte NUR mit JSON, ohne Markdown:
 {"relevant":true/false,"score":0-100,"service":"kurze Leistungsbezeichnung auf Deutsch","city":"Ort oder leer","lang":"DE/RU/UK/EN","summary":"1-2 Sätze auf Russisch, was der Kunde braucht","draft_reply":"kurze höfliche Antwort an den Kunden in seiner Sprache (max 4 Sätze), mit Angebot und Bitte um Details/Fotos; keine Preise erfinden, nur 'faire Preise' oder Preisspanne nach Details"}`;
