@@ -285,21 +285,25 @@ html,body{overflow-x:hidden}
 .sb-badge{max-width:100%;flex-wrap:wrap;justify-content:center;text-align:center}
 </style>
 <style id="sb-calc-compact">
+.sb-hero-bg img{height:1050px;width:100%;object-fit:cover;object-position:center top}
+@media (max-width:767px){
+.sb-hero-bg img{opacity:.5}
+.sb-hero-overlay{background:linear-gradient(180deg,rgba(2,6,23,.87) 0%,rgba(2,6,23,.80) 55%,rgba(2,6,23,.90) 100%)}
+}
 @media (min-width:1024px){
-.sb-hero-bg img{height:920px;object-position:center top}
-#preisrechner{padding:1.15rem 1.25rem;display:grid;grid-template-columns:1fr 1fr;column-gap:1.4rem;align-items:start}
-#preisrechner>div:first-child{grid-column:1/-1;margin-bottom:.55rem;padding-bottom:.55rem}
-#preisrechner>#sb-svc{grid-column:1/-1}
-#preisrechner>.sb-wide{grid-column:1/-1}
-#preisrechner h3{font-size:1.05rem}
-#preisrechner p.text-sm.font-bold{margin-top:.6rem;margin-bottom:.3rem;font-size:.8rem}
-#preisrechner .gap-2{gap:.38rem}
-#preisrechner button{padding:.36rem .58rem;font-size:.78rem;border-radius:.6rem}
-#preisrechner .bg-slate-900{margin-top:.9rem;padding:.9rem 1rem}
-#preisrechner #sb-price{font-size:1.55rem}
-#preisrechner #sb-break{min-height:2.5em;margin-top:.3rem;font-size:.8rem}
-#preisrechner #sb-wa,#preisrechner #sb-cb-btn{margin-top:.6rem;padding:.55rem .85rem;font-size:.85rem}
-#preisrechner .text-xs{margin-top:.45rem}
+:is(#preisrechner,#sb-calc-card){padding:1.15rem 1.25rem;display:grid;grid-template-columns:1fr 1fr;column-gap:1.4rem;align-items:start}
+:is(#preisrechner,#sb-calc-card)>div:first-child{grid-column:1/-1;margin-bottom:.55rem;padding-bottom:.55rem}
+:is(#preisrechner,#sb-calc-card)>#sb-svc{grid-column:1/-1}
+:is(#preisrechner,#sb-calc-card)>.sb-wide{grid-column:1/-1}
+:is(#preisrechner,#sb-calc-card) h3{font-size:1.05rem}
+:is(#preisrechner,#sb-calc-card) p.text-sm.font-bold{margin-top:.6rem;margin-bottom:.3rem;font-size:.8rem}
+:is(#preisrechner,#sb-calc-card) .gap-2{gap:.38rem}
+:is(#preisrechner,#sb-calc-card) button{padding:.36rem .58rem;font-size:.78rem;border-radius:.6rem}
+:is(#preisrechner,#sb-calc-card) .bg-slate-900{margin-top:.9rem;padding:.9rem 1rem}
+:is(#preisrechner,#sb-calc-card) #sb-price{font-size:1.55rem}
+:is(#preisrechner,#sb-calc-card) #sb-break{min-height:2.5em;margin-top:.3rem;font-size:.8rem}
+:is(#preisrechner,#sb-calc-card) #sb-wa,:is(#preisrechner,#sb-calc-card) #sb-cb-btn{margin-top:.6rem;padding:.55rem .85rem;font-size:.85rem}
+:is(#preisrechner,#sb-calc-card) .text-xs{margin-top:.45rem}
 }
 </style>
 </head>
@@ -317,7 +321,7 @@ html,body{overflow-x:hidden}
                 <a href="#leistungen" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Leistungen</a>
                 <a href="portfolio.html" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Portfolio</a>
                 <a href="#bewertungen" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Bewertungen</a>
-                <a href="#preisrechner" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Preisrechner</a>
+                <a href=":is(#preisrechner,#sb-calc-card)" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Preisrechner</a>
                 <a href="#faq" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">FAQ</a>
                 <a href="#kontakt" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition">Kontakt</a>
             </nav>
@@ -346,7 +350,7 @@ html,body{overflow-x:hidden}
             <a href="#leistungen" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">Leistungen</a>
             <a href="portfolio.html" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">Portfolio</a>
             <a href="#bewertungen" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">Bewertungen</a>
-            <a href="#preisrechner" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">Preisrechner</a>
+            <a href=":is(#preisrechner,#sb-calc-card)" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">Preisrechner</a>
             <a href="#faq" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600 border-b border-slate-100">FAQ</a>
             <a href="#kontakt" class="block py-2 text-base font-medium text-slate-700 hover:text-blue-600">Kontakt</a>
         </div>
@@ -355,8 +359,8 @@ html,body{overflow-x:hidden}
     <!-- HERO SECTION -->
     <section class="sb-hero relative py-14 lg:py-8 border-b border-slate-200 overflow-hidden bg-slate-900">
         <div class="sb-hero-bg absolute inset-0 z-0">
-            <picture><source media="(max-width:767px)" srcset="hero_move_mobile.jpg"><img src="hero_move_flip.jpg" alt="Professionelle Umzugshelfer tragen ein Sofa – S&B Transport & Service Nürnberg" fetchpriority="high" class="w-full h-full object-cover opacity-70 lg:opacity-50" style="object-position:center"></picture>
-            <div class="absolute inset-0 bg-gradient-to-r from-slate-950/70 via-slate-900/40 to-slate-900/30"></div>
+            <picture><source media="(max-width:767px)" srcset="hero_move_mobile_flip.jpg"><img src="hero_move_flip.jpg" alt="Professionelle Umzugshelfer tragen ein Sofa – S&B Transport & Service Nürnberg" fetchpriority="high" class="w-full h-full object-cover opacity-70 lg:opacity-50"></picture>
+            <div class="sb-hero-overlay absolute inset-0 bg-gradient-to-r from-slate-950/70 via-slate-900/40 to-slate-900/30"></div>
         </div>
 
         <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 relative z-10 text-white [text-shadow:0_1px_10px_rgba(2,6,23,0.35)]">
@@ -369,7 +373,7 @@ html,body{overflow-x:hidden}
                     </span>
 
                     <div class="flex flex-wrap items-center gap-3 mb-5"><a href="https://share.google/VlLhUk3YSDhuyQl14" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 bg-yellow-100 text-yellow-800 border border-yellow-300 sb-badge px-4 py-1.5 rounded-full text-sm font-semibold hover:bg-yellow-200 transition"><i class="fa-solid fa-star text-yellow-500"></i><span>5,0 ★ · 14 Bewertungen auf Google</span></a><a href="tel:+4917641482060" class="inline-flex items-center gap-2 bg-white/10 text-white border border-white/25 px-4 py-1.5 rounded-full text-sm font-semibold hover:bg-white/20 transition"><i class="fa-solid fa-phone text-blue-400"></i><span>+4917641482060</span></a></div>
-                    <div class="md:hidden mb-5 rounded-2xl overflow-hidden border border-white/20 shadow-lg"><img src="hero_move_mobile.jpg" alt="" class="w-full h-44 object-cover" style="object-position:center 32%"></div>
+                    <div class="md:hidden mb-5 rounded-2xl overflow-hidden border border-white/20 shadow-lg"><img src="hero_move_mobile_flip.jpg" alt="" class="w-full h-44 object-cover" style="object-position:center 32%"></div>
                     <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white mb-6 leading-tight">
                         <span class="text-blue-400">Möbeltaxi</span>, Umzüge & Möbelmontage in Nürnberg
                     </h1>
@@ -463,7 +467,7 @@ html,body{overflow-x:hidden}
                 </p>
                 <p class="text-slate-600 leading-relaxed mb-6">
                     Wir bieten Ihnen zuverlässige und professionelle Transportlösungen und Umzugsservices in Gößweinstein und der gesamten Region 
-                    <span class="font-bold text-slate-800">(Nürnberg, Erlangen, Bamberg, Bayreuth, Forchheim, Pegnitz)</span>.
+                    <span class="font-bold text-slate-800">(Nürnberg, Erlangen, Fürth, Bamberg, Bayreuth, Amberg, Kulmbach, Forchheim, Pegnitz, Lauf a.d. Pegnitz, Hersbruck, Herzogenaurach, Lichtenfels, Ebermannstadt, Pottenstein, Eckental, Hollfeld, Scheßlitz, Hirschaid, Buttenheim, Baiersdorf, Gräfenberg, Schnaittach, Betzenstein, Waischenfeld, Thurnau, Stadtsteinach, Creußen, Kemnath, Auerbach i.d. Opf., Eschenbach i.d. Opf., Sulzbach-Rosenberg, Bad Staffelstein, Neunkirchen a. Brand, Neuhaus a.d. Pegnitz)</span>.
                 </p>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8 my-8 pt-6 border-t border-slate-100">
