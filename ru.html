@@ -1129,19 +1129,28 @@ render();
   if(calcBtn)calcBtn.addEventListener('click',function(){openCb('calculator');});
   var chatBtn=document.getElementById('sb-cb-chat-btn');
   if(chatBtn)chatBtn.addEventListener('click',function(){openCb('chat');});
-  // auto-show: once per session, 30s after page load (Sergey 2026-12-11)
+  // auto-show: only after real interest (calculator click or chat message), once per session, 20s later (Sergey 2026-12-11)
   var calcRoot=document.getElementById('sb-wa');
   if(calcRoot){var cc=calcRoot;for(var i=0;i<6&&cc;i++){cc=cc.parentElement;if(cc&&cc.querySelector&&cc.querySelector('#sb-svc')){cc.id='sb-calc-card';break;}}}
-  document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('#sb-calc-card'))calcTouched=true;});
-  setTimeout(function(){
+  var cbScheduled=false;
+  function cbInterest(source){
+    if(cbScheduled||shown)return;
     try{if(sessionStorage.getItem('sb_cb_auto'))return;}catch(err){}
-    var cp=document.getElementById('sb-chat-panel');
-    if(cp&&cp.classList.contains('open'))return;
-    var ov=document.getElementById('sb-cb-overlay');
-    if(ov&&ov.style.display&&ov.style.display!=='none')return;
-    try{sessionStorage.setItem('sb_cb_auto','1');}catch(err){}
-    openCb(calcTouched?'calculator':'page');
-  },30000);
+    cbScheduled=true;
+    setTimeout(function tryShow(){
+      var cp=document.getElementById('sb-chat-panel');
+      if(cp&&cp.classList.contains('open')){setTimeout(tryShow,15000);return;}
+      var ov=document.getElementById('sb-cb-overlay');
+      if(ov&&ov.style.display&&ov.style.display!=='none')return;
+      try{sessionStorage.setItem('sb_cb_auto','1');}catch(err){}
+      openCb(source);
+    },20000);
+  }
+  document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('#sb-calc-card')){calcTouched=true;cbInterest('calculator');}});
+  var chatForm=document.getElementById('sb-chat-form');
+  if(chatForm)chatForm.addEventListener('submit',function(){cbInterest('chat');});
+  var chatAttach=document.getElementById('sb-chat-attach');
+  if(chatAttach)chatAttach.addEventListener('click',function(){cbInterest('chat');});
   document.getElementById('sb-cb-form').addEventListener('submit',function(e){
     e.preventDefault();
     var phone=document.getElementById('sb-cb-phone').value.trim();
