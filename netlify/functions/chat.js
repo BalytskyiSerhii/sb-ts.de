@@ -222,12 +222,12 @@ function calculatePrice(a) {
   const travelH = fernKm ? Math.round((2 * fernKm / 80) * 10) / 10 : 0;
   lo += travelH; hi += travelH;
   const distKm = { stadt: 8, "15-30": 22, "30-50": 40, "50-100": 75, "100-200": 150, "200-400": 300, "ueber-400": 500 }[dist] || 8;
-  const veh = vol > 24 ? 2 : vol > 15 ? 1 : 0;
-  const cap = veh === 2 ? 30 : veh === 1 ? 24 : 15;
+  const veh = vol > 40 ? 3 : vol > 24 ? 2 : vol > 15 ? 1 : 0;
+  const cap = veh === 3 ? 45 : veh === 2 ? 30 : veh === 1 ? 24 : 15;
   const tripsU = Math.max(1, Math.ceil(vol / cap));
   const extraTrip = (tripsU - 1) * (0.9 + 2 * distKm / 80);
   lo += extraTrip; hi += extraTrip;
-  const vehFee = veh === 2 ? 110 + (fernKm ? round10(0.4 * 2 * distKm) : 0) : 0;
+  const vehFee = veh >= 2 ? (veh - 1) * 110 + (fernKm ? round10(0.4 * (veh - 1) * 2 * distKm) : 0) : 0;
   return {
     service: "Umzug",
     volume_m3: vol,
@@ -237,7 +237,7 @@ function calculatePrice(a) {
     price_range_eur: [round10(lo * rate) + vehFee, round10(hi * rate) + vehFee],
     travel_hours_round_trip: travelH || undefined,
     trips: tripsU,
-    vehicle: veh === 2 ? "2 Transporter" : veh === 1 ? "Transporter + Anhänger" : "Transporter",
+    vehicle: veh >= 2 ? veh + " Transporter" : veh === 1 ? "Transporter + Anhänger" : "Transporter",
     second_van_fee_eur: vehFee || undefined,
     note:
       travelH > 0
