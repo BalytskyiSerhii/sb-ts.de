@@ -307,7 +307,9 @@ html,body{overflow-x:hidden}
 .sb-hero-overlay{background:linear-gradient(180deg,rgba(2,6,23,.60) 0%,rgba(2,6,23,.52) 28%,rgba(2,6,23,.82) 60%,rgba(2,6,23,.95) 100%)}
 }
 @media (min-width:1024px){
-:is(#preisrechner,#sb-calc-card){padding:.9rem 1.25rem .7rem;display:grid;grid-template-columns:1fr 1fr;column-gap:1.4rem;align-items:start}
+.sb-hero .grid{grid-template-columns:1fr 1fr!important;align-items:stretch!important}
+.sb-hero .md\:col-span-6{display:flex;flex-direction:column}
+:is(#preisrechner,#sb-calc-card){height:100%;padding:.9rem 1.25rem .7rem;display:grid;grid-template-columns:1fr 1fr;column-gap:1.4rem;align-items:start}
 :is(#preisrechner,#sb-calc-card)>div:first-child{grid-column:1/-1;margin-bottom:.4rem;padding-bottom:.4rem}
 :is(#preisrechner,#sb-calc-card)>#sb-svc{grid-column:1/-1}
 :is(#preisrechner,#sb-calc-card)>.sb-wide{grid-column:1/-1}
