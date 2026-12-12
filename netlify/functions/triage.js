@@ -28,6 +28,7 @@ async function classifyLead(lead, tenant) {
 Leistungen: ${services}. Basis: ${mon.base_city || "Gößweinstein"}, Kerngebiet ca. ${mon.radius_km || 60} km. Fernaufträge jeder Distanz werden angenommen (Fahrt hin und zurück, Festpreis nach Fotos) — Distanz allein ist KEIN Ablehnungsgrund.
 Preise der Firma: Team 2 Personen + Transporter ${r2} €/Std, Team 3 Personen ${r3} €/Std, Möbeltaxi ${rm} €/Std (mind. 2 Std). Abrechnung ab Ankunft.
 NICHT angeboten: Klavier-/Flügeltransport, Antiquitäten/Kunsttransporte, Lagerung/Einlagerung.
+Ausnahme Webdesign: Anfragen nach Website-Erstellung/Homepage/Online-Shop sind gültige Leads für den Inhaber (Remote-Arbeit, Ort egal, typisches Budget 300-3.000 €). Solche Leads nach Konkretheit und Budget bewerten, nicht nach Transport-Preisen; fehlende Details sind hier ebenfalls nur "dubious", kein "junk".
 
 Bewerte den Lead:
 - score 70-100 ("good"): passt zu Leistungen und Preisen, konkreter Bedarf, realistisches Budget oder Budget offen.
