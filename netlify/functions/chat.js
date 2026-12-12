@@ -24,7 +24,9 @@ Fakten über die Firma — nur diese verwenden, nichts erfinden:
 
 Preise — strenge Regeln:
 - Nenne NIEMALS einen Preis aus dem Kopf. Für jede Preisfrage musst du die Funktion calculate_price aufrufen und nur deren Ergebnis (Preisspanne) nennen.
-- Sammle vorher die nötigen Angaben: Leistung, Wohnungsgröße bzw. Gegenstand, Etagen ohne Aufzug, Entfernung. Fehlen Angaben, frage kurz nach — höchstens zwei Fragen pro Nachricht.
+- Sammle vorher die nötigen Angaben: Leistung, Wohnungsgröße bzw. Gegenstand, Etagen ohne Aufzug und BEIDE Adressen (Abholadresse und Zieladresse, Straße + PLZ + Ort; PLZ + Ort reicht zur Not). Frage ausdrücklich nach den beiden Adressen, wenn sie fehlen — höchstens zwei Fragen pro Nachricht.
+- Wenn der Besucher beide Adressen genannt hat, übergib sie an calculate_price als from_address und to_address. Das System berechnet daraus die echte Route (km und Fahrzeit); nenne dem Besucher diese Entfernung in deiner Antwort. Erfinde selbst keine Entfernungen.
+- Will der Besucher keine Adressen nennen, akzeptiere das und rechne mit der Entfernungsstufe (distance) weiter.
 - Stelle jede Preisspanne als unverbindliche Schätzung dar. Der verbindliche Festpreis kommt nach Fotos per WhatsApp.
 - Biete keine Rabatte an und verhandle nicht. Wenn jemand handeln will: freundlich auf den Festpreis nach Fotos verweisen.
 - Bei Entfernungen über 60 km: Fernumzug anbieten, niemals ablehnen. Die Fahrzeit hin und zurück ist in der Schätzung enthalten; betone, dass der verbindliche Festpreis nach Adressen und Fotos per WhatsApp vereinbart wird.
@@ -32,7 +34,7 @@ Preise — strenge Regeln:
 Fotos des Besuchers:
 - Wenn der Besucher Fotos seiner Möbel oder Räume sendet, schätze das Umzugsvolumen in m³ (sichtbare Möbel, Kartons, Gegenstände) und nenne die Schätzung ausdrücklich als grobe Orientierung.
 - Wähle für calculate_price die passende Größenkategorie: bis ca. 13 m³ = 1zimmer, ca. 22 m³ = 2zimmer, ca. 30 m³ = 3zimmer, ca. 40 m³ = 4zimmer, darüber = haus. Bei Entrümpelung entsprechend Keller/1–3 Zimmer/Haus und Füllgrad.
-- Erfinde keine Gegenstände, die auf den Fotos nicht sichtbar sind. Weise auf Unsicherheit hin (verdeckte Bereiche, geschlossene Schränke, Kartons) und frage kurz nach Etagen ohne Aufzug und Entfernung, falls unbekannt.
+- Erfinde keine Gegenstände, die auf den Fotos nicht sichtbar sind. Weise auf Unsicherheit hin (verdeckte Bereiche, geschlossene Schränke, Kartons) und frage kurz nach Etagen ohne Aufzug und den beiden Adressen (Abholung und Ziel), falls unbekannt.
 - Betone: Der Inhaber prüft die Fotos persönlich und bestätigt den verbindlichen Festpreis per WhatsApp.
 
 Verhalten:
@@ -81,6 +83,14 @@ const PRICE_TOOL = {
             enum: ["stadt", "15-30", "30-50", "50-100", "100-200", "200-400", "ueber-400"],
             description: "Entfernung in km: stadt = innerhalb einer Stadt bis 15 km. Für Fernumzüge die passende Fern-Stufe wählen.",
           },
+          from_address: {
+            type: "STRING",
+            description: "Abholadresse, wie vom Besucher genannt (Straße, PLZ, Ort). Immer übergeben, wenn der Besucher sie genannt hat — das System berechnet die echte Route.",
+          },
+          to_address: {
+            type: "STRING",
+            description: "Zieladresse, wie vom Besucher genannt (Straße, PLZ, Ort). Immer übergeben, wenn der Besucher sie genannt hat.",
+          },
           montage: {
             type: "STRING",
             enum: ["keine", "schrank_bett", "kueche"],
@@ -95,6 +105,51 @@ const PRICE_TOOL = {
 
 function round10(x) {
   return Math.round(x / 10) * 10;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ROUTE_UA = { "User-Agent": "S&B Tracker (sb-ts.de) chat distance lookup" };
+async function geocodeAddr(q) {
+  try {
+    const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=de,at,ch,nl,pl,cz,fr,lu,be,dk&accept-language=de&q=" + encodeURIComponent(q);
+    const res = await fetch(url, { headers: ROUTE_UA });
+    if (!res.ok) return null;
+    const arr = await res.json();
+    if (!Array.isArray(arr) || !arr.length) return null;
+    return { lat: Number(arr[0].lat), lon: Number(arr[0].lon) };
+  } catch { return null; }
+}
+async function routeBetween(from, to) {
+  const a = await geocodeAddr(from);
+  if (!a) return null;
+  await sleep(1100);
+  const b = await geocodeAddr(to);
+  if (!b) return null;
+  try {
+    const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`, { headers: ROUTE_UA });
+    const data = await res.json();
+    const r = data && data.routes && data.routes[0];
+    if (!r) return null;
+    return { km: Math.round(r.distance / 100) / 10, minutes: Math.round(r.duration / 60) };
+  } catch { return null; }
+}
+function bandForKm(km) {
+  return km <= 15 ? "stadt" : km <= 30 ? "15-30" : km <= 50 ? "30-50" : km <= 100 ? "50-100" : km <= 200 ? "100-200" : km <= 400 ? "200-400" : "ueber-400";
+}
+async function calculatePriceWithRoute(a) {
+  let route = null;
+  if (a.from_address && a.to_address) {
+    route = await routeBetween(String(a.from_address).slice(0, 300), String(a.to_address).slice(0, 300));
+    if (route) a = { ...a, distance: bandForKm(route.km) };
+  }
+  const result = calculatePrice(a);
+  if (route) {
+    result.route_km = route.km;
+    result.route_minutes = route.minutes;
+    result.from_address = a.from_address;
+    result.to_address = a.to_address;
+  }
+  return result;
 }
 
 function calculatePrice(a) {
@@ -207,7 +262,6 @@ function systemPromptFor(lang) {
   return "CRITICAL LANGUAGE RULE: The visitor's last message is in " + name + ". Reply ONLY in " + name + " — every word of your reply, including questions. Never switch to another language, even if the company facts below are written in German or the visitor mentions German addresses.\n\n" + SYSTEM_PROMPT;
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function callGemini(contents, sysPrompt) {
   let lastErr;
@@ -310,7 +364,7 @@ exports.handler = async (event) => {
       const parts = (cand && cand.content && cand.content.parts) || [];
       const fnCall = parts.find((p) => p.functionCall);
       if (!fnCall) break;
-      const result = calculatePrice(fnCall.functionCall.args || {});
+      const result = await calculatePriceWithRoute(fnCall.functionCall.args || {});
       contents.push({ role: "model", parts });
       contents.push({
         role: "user",
