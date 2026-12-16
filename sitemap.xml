@@ -50,14 +50,74 @@
   </url>
   <url>
     <loc>https://sb-ts.de/umzug-nuernberg.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/umzug-nuernberg.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/umzug-nuernberg-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/umzug-nuernberg-en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/umzug-nuernberg.html"/>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://sb-ts.de/umzug-nuernberg-ru.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/umzug-nuernberg.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/umzug-nuernberg-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/umzug-nuernberg-en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/umzug-nuernberg.html"/>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://sb-ts.de/umzug-nuernberg-en.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/umzug-nuernberg.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/umzug-nuernberg-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/umzug-nuernberg-en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/umzug-nuernberg.html"/>
     <lastmod>2026-12-16</lastmod>
   </url>
   <url>
     <loc>https://sb-ts.de/umzug-bamberg.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/umzug-bamberg.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/umzug-bamberg-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/umzug-bamberg-en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/umzug-bamberg.html"/>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://sb-ts.de/umzug-bamberg-ru.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/umzug-bamberg.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/umzug-bamberg-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/umzug-bamberg-en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/umzug-bamberg.html"/>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://sb-ts.de/umzug-bamberg-en.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/umzug-bamberg.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/umzug-bamberg-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/umzug-bamberg-en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/umzug-bamberg.html"/>
     <lastmod>2026-12-16</lastmod>
   </url>
   <url>
     <loc>https://sb-ts.de/umzug-bayreuth.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/umzug-bayreuth.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/umzug-bayreuth-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/umzug-bayreuth-en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/umzug-bayreuth.html"/>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://sb-ts.de/umzug-bayreuth-ru.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/umzug-bayreuth.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/umzug-bayreuth-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/umzug-bayreuth-en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/umzug-bayreuth.html"/>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://sb-ts.de/umzug-bayreuth-en.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://sb-ts.de/umzug-bayreuth.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sb-ts.de/umzug-bayreuth-ru.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sb-ts.de/umzug-bayreuth-en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sb-ts.de/umzug-bayreuth.html"/>
     <lastmod>2026-12-16</lastmod>
   </url>
 </urlset>
