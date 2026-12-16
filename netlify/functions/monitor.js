@@ -1,12 +1,16 @@
 // Partner lead monitoring: receives candidate posts (Kleinanzeigen etc.) from the
 // scanner, classifies them with Gemini against the tenant's monitoring settings,
-// inserts qualified leads, charges credits via RPC, sends push + email.
+// inserts qualified leads, charges credits via RPC, sends push
+// (email duplicates of leads are OFF by default, decision 2026-12-16).
 // Runs as a Netlify Function on sb-ts.de (shares env with lead.js and chat.js).
 const webpush = require("web-push");
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const RESEND_KEY = process.env.RESEND_API_KEY;
+// Email-дубли лидов отключены решением Сергея 2026-12-16: уведомления
+// только push в приложение. Вернуть: EMAIL_LEAD_NOTIFICATIONS=true в Netlify.
+const EMAIL_LEAD_NOTIFICATIONS = process.env.EMAIL_LEAD_NOTIFICATIONS === "true";
 const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY;
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY;
 const API_KEY = process.env.GEMINI_API_KEY;
@@ -119,7 +123,7 @@ async function sendPush(tenantId, lead) {
 }
 
 async function sendEmail(lead, toEmails, charged) {
-  if (!RESEND_KEY) return;
+  if (!EMAIL_LEAD_NOTIFICATIONS || !RESEND_KEY) return; // см. флаг выше
   const lines = [
     `<b>Источник:</b> ${lead.source}`,
     `<b>Услуга:</b> ${lead.service || "—"}`,
@@ -211,9 +215,8 @@ exports.handler = async (event) => {
             });
             const chVal = await chRes.json().catch(() => 0);
             charged = Number(chVal) || 0;
-            const emails = await getNotifyEmails(tenant.id);
             await sendPush(tenant.id, lead);
-            await sendEmail(lead, emails, charged);
+            if (EMAIL_LEAD_NOTIFICATIONS) await sendEmail(lead, await getNotifyEmails(tenant.id), charged);
           } else {
             verdict = "insert_error";
           }

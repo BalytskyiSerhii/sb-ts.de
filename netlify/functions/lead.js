@@ -1,5 +1,6 @@
 // S&B auto-leads: receives website calculator/chat inquiries, stores them in Supabase,
-// sends email + web-push notifications. Runs as a Netlify Function on sb-ts.de.
+// sends web-push notifications (email duplicates of leads are OFF by default,
+// decision 2026-12-16). Runs as a Netlify Function on sb-ts.de.
 const webpush = require("web-push");
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -7,6 +8,10 @@ const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const TENANT_NAME = "S&B Transport & Service";
 const NOTIFY_EMAIL = process.env.LEAD_NOTIFY_EMAIL || "balytskyiserhii@gmail.com";
 const RESEND_KEY = process.env.RESEND_API_KEY;
+// Email-дубли лидов отключены решением Сергея 2026-12-16: уведомления
+// приходят только push-ом в приложение, почту не засыпаем. Чтобы вернуть
+// письма о лидах, задайте в Netlify переменную EMAIL_LEAD_NOTIFICATIONS=true.
+const EMAIL_LEAD_NOTIFICATIONS = process.env.EMAIL_LEAD_NOTIFICATIONS === "true";
 const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY;
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY;
 
@@ -66,7 +71,7 @@ async function alreadyRecent(tenantId, phone) {
 }
 
 async function sendEmail(lead, toEmails) {
-  if (!RESEND_KEY) return;
+  if (!EMAIL_LEAD_NOTIFICATIONS || !RESEND_KEY) return; // см. флаг выше
   const subject = `Новый лид: ${lead.service || "Заявка"}${lead.price ? " · " + lead.price : ""}`;
   const lines = [
     `<b>Услуга:</b> ${lead.service || "—"}`,
@@ -134,7 +139,7 @@ exports.handler = async (event) => {
     if (!tenantId) { console.error("tenant not found"); return { statusCode: 500, headers, body: "{}" }; }
     if (kind === "notify") {
       const nLead = { service: String(body.service || "Переданный лид").slice(0, 80), from_addr: body.from_addr ? String(body.from_addr).slice(0, 120) : null, to_addr: body.to_addr ? String(body.to_addr).slice(0, 120) : null, price: body.price ? String(body.price).slice(0, 80) : null, phone: cleanPhone(body.phone), note: summary };
-      await Promise.allSettled([sendEmail(nLead, await getNotifyEmails(tenantId)), sendPush(tenantId, nLead)]);
+      await Promise.allSettled([sendPush(tenantId, nLead), ...(EMAIL_LEAD_NOTIFICATIONS ? [sendEmail(nLead, await getNotifyEmails(tenantId))] : [])]);
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
     }
     const phone = cleanPhone(body.phone);
@@ -160,7 +165,7 @@ exports.handler = async (event) => {
       body: JSON.stringify(lead),
     });
     if (!res.ok) { console.error("insert failed", res.status, (await res.text()).slice(0, 300)); return { statusCode: 502, headers, body: "{}" }; }
-    await Promise.allSettled([sendEmail(lead, await getNotifyEmails(tenantId)), sendPush(tenantId, lead)]);
+    await Promise.allSettled([sendPush(tenantId, lead), ...(EMAIL_LEAD_NOTIFICATIONS ? [sendEmail(lead, await getNotifyEmails(tenantId))] : [])]);
     return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
   } catch (e) {
     console.error("lead handler error", e && e.message, e && e.stack);
