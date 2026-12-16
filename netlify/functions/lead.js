@@ -133,7 +133,6 @@ exports.handler = async (event) => {
   if (!summary) return { statusCode: 400, headers, body: "{}" };
 
   try {
-    console.log("env check", { url: !!SUPABASE_URL, key: !!SERVICE_KEY, keyLen: SERVICE_KEY ? SERVICE_KEY.length : 0, keyPrefix: SERVICE_KEY ? SERVICE_KEY.slice(0, 12) : null, resend: !!RESEND_KEY, vapid: !!(VAPID_PUBLIC && VAPID_PRIVATE) });
     const tenant = await getTenant(tenantSlug);
     const tenantId = tenant ? tenant.id : null;
     if (!tenantId) { console.error("tenant not found"); return { statusCode: 500, headers, body: "{}" }; }
@@ -156,7 +155,7 @@ exports.handler = async (event) => {
       price: body.price ? String(body.price).slice(0, 80) : null,
       status: "new",
       source: kind === "chat" ? "ИИ-чат сайта" : kind === "callback" ? "Обратный звонок с сайта" : kind === "form" ? "Форма заявки" : "Калькулятор сайта",
-      source_url: typeof body.page_url === "string" ? body.page_url.slice(0, 300) : null,
+      source_url: typeof body.page_url === "string" && /^https:\/\//i.test(body.page_url) ? body.page_url.slice(0, 300) : null,
       note: summary,
     };
     const res = await sbFetch("leads", {

@@ -45,35 +45,73 @@ async function verifyUser(accessToken) {
   }
 }
 
+
+async function verifyTenantUser(accessToken, slug) {
+  if (!accessToken || !slug) return false;
+  try {
+    const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${accessToken}` },
+    });
+    if (!userRes.ok) return false;
+    const user = await userRes.json().catch(() => null);
+    if (!user || !user.id) return false;
+    const pRes = await sbFetch(
+      `profiles?id=eq.${encodeURIComponent(user.id)}&active=eq.true&select=tenant_id,tenants!inner(slug,active)`
+    );
+    const rows = await pRes.json().catch(() => []);
+    const p = Array.isArray(rows) && rows[0];
+    return !!(p && p.tenants && p.tenants.slug === slug && p.tenants.active !== false);
+  } catch { return false; }
+}
+function hasMonitorSecret(event) {
+  const expected = process.env.MONITOR_SECRET || "";
+  const got = String((event.headers || {})["x-monitor-secret"] || (event.headers || {})["X-Monitor-Secret"] || "");
+  if (!expected || expected.length < 24 || got.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ got.charCodeAt(i);
+  return diff === 0;
+}
+
 const SYSTEM = `Du bist ein Assistent, der Kundenanfragen für eine Transport- und Montagefirma in Deutschland in strukturierte Lead-Daten verwandelt.
 Die Anfrage kann als Text vorliegen und/oder als Bild/PDF (Screenshot eines Chats, Foto, Dokument). Sprachen: Deutsch, Russisch, Ukrainisch, Englisch.
 Extrahiere NUR, was wirklich in der Anfrage steht. Erfinde nichts: fehlende Felder als leeren String lassen.
 Preis: NUR übernehmen, wenn der Kunde selbst einen Preis oder ein Budget nennt. Niemals einen Preis schätzen oder erfinden.
 Datum als YYYY-MM-DD, wenn erkennbar (heutiges Datum steht in der Anfrage-Nachricht); sonst leer. Uhrzeit als HH:MM oder leer.
 Telefon im internationalen Format mit +49, wenn erkennbar.
-service: kurze Bezeichnung, z. B. "Umzug", "Möbeltaxi", "Entrümpelung", "Möbelmontage", "Küchenmontage", "Hausmeisterservice", "Kurierdienst", "Webdesign / Website".
+service: kurze deutsche Bezeichnung, immer auf Deutsch übersetzen, z. B. "Umzug", "Möbeltaxi", "Entrümpelung", "Möbelmontage", "Küchenmontage", "Hausmeisterservice", "Kurierdienst", "Webdesign / Website".
 source: erkennbarer Kanal, z. B. "WhatsApp", "Kleinanzeigen", "E-Mail", sonst "🤖 ИИ-приём".
-note: kurze Zusammenfassung auf Russisch mit allen wichtigen Details, die in kein anderes Feld passen.
+furniture: Möbel und Umfang ausschließlich auf Deutsch, auch wenn die
+Anfrage Russisch, Ukrainisch oder Englisch ist, z. B. "диван и шкаф" ->
+"Sofa und Kleiderschrank". Diese Angabe kann in deutsche Dokumente
+übernommen werden, daher keine kyrillischen Zeichen.
+floors: Etage/Aufzug auf Deutsch, z. B. "3. Stock, kein Aufzug".
+note: kurze interne Zusammenfassung auf Russisch mit allen wichtigen
+Details, die in kein anderes Feld passen. Die Notiz ist nur intern und
+wird nicht in Kundendokumente übernommen.
 Antworte NUR mit JSON, ohne Markdown:
 {"name":"","phone":"","email":"","service":"","from_addr":"","to_addr":"","job_date":"","job_time":"","price":"","source":"","floors":"","furniture":"","language":"","note":""}`;
 
 function cleanLead(v) {
   const s = (x, n) => String(x ?? "").trim().slice(0, n);
+  const de = (x, n) => {
+    const t = s(x, n);
+    return /[\u0400-\u04FF]/.test(t) ? "" : t;
+  };
   const date = /^\d{4}-\d{2}-\d{2}$/.test(s(v.job_date, 10)) ? s(v.job_date, 10) : "";
   const time = /^\d{1,2}:\d{2}$/.test(s(v.job_time, 5)) ? s(v.job_time, 5) : "";
   return {
     name: s(v.name, 120),
     phone: s(v.phone, 40),
     email: s(v.email, 120),
-    service: s(v.service, 120),
+    service: de(v.service, 120),
     from_addr: s(v.from_addr, 250),
     to_addr: s(v.to_addr, 250),
     job_date: date,
     job_time: time,
     price: s(v.price, 120),
     source: s(v.source, 80) || "🤖 ИИ-приём",
-    floors: s(v.floors, 200),
-    furniture: s(v.furniture, 600),
+    floors: de(v.floors, 200),
+    furniture: de(v.furniture, 600),
     language: s(v.language, 40),
     note: s(v.note, 1500),
   };
@@ -108,7 +146,7 @@ async function extract(text, files) {
 exports.handler = async (event) => {
   const headers = {
     "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": "https://app.sb-ts.de",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
   };
@@ -153,7 +191,7 @@ exports.handler = async (event) => {
   }
 
   try {
-    if (!(await verifyUser(String(body.access_token || "")))) {
+    if (!(await verifyTenantUser(String(body.access_token || ""), slug))) {
       return { statusCode: 401, headers, body: JSON.stringify({ error: "unauthorized" }) };
     }
     const tRes = await sbFetch(`tenants?slug=eq.${encodeURIComponent(slug)}&select=id,active`);

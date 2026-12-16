@@ -60,8 +60,35 @@ Antworte NUR mit JSON, ohne Markdown:
   };
 }
 
+
+async function verifyTenantUser(accessToken, slug) {
+  if (!accessToken || !slug) return false;
+  try {
+    const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${accessToken}` },
+    });
+    if (!userRes.ok) return false;
+    const user = await userRes.json().catch(() => null);
+    if (!user || !user.id) return false;
+    const pRes = await sbFetch(
+      `profiles?id=eq.${encodeURIComponent(user.id)}&active=eq.true&select=tenant_id,tenants!inner(slug,active)`
+    );
+    const rows = await pRes.json().catch(() => []);
+    const p = Array.isArray(rows) && rows[0];
+    return !!(p && p.tenants && p.tenants.slug === slug && p.tenants.active !== false);
+  } catch { return false; }
+}
+function hasMonitorSecret(event) {
+  const expected = process.env.MONITOR_SECRET || "";
+  const got = String((event.headers || {})["x-monitor-secret"] || (event.headers || {})["X-Monitor-Secret"] || "");
+  if (!expected || expected.length < 24 || got.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ got.charCodeAt(i);
+  return diff === 0;
+}
+
 exports.handler = async (event) => {
-  const headers = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
+  const headers = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "https://app.sb-ts.de", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Monitor-Secret" };
   if (event.httpMethod === "OPTIONS") return { statusCode: 204, headers, body: "" };
   if (event.httpMethod !== "POST") return { statusCode: 405, headers, body: "{}" };
   if (!API_KEY || !SUPABASE_URL || !SERVICE_KEY) return { statusCode: 503, headers, body: JSON.stringify({ error: "not_configured" }) };
@@ -69,6 +96,10 @@ exports.handler = async (event) => {
   try { body = JSON.parse(event.body || "{}"); } catch { return { statusCode: 400, headers, body: "{}" }; }
   const slug = String(body.tenant_slug || "").trim().toLowerCase().slice(0, 60);
   if (!slug) return { statusCode: 400, headers, body: JSON.stringify({ error: "bad_request" }) };
+  const bearer = String(event.headers.authorization || event.headers.Authorization || "").replace(/^Bearer\s+/i, "");
+  if (!hasMonitorSecret(event) && !(await verifyTenantUser(String(body.access_token || bearer), slug))) {
+    return { statusCode: 401, headers, body: JSON.stringify({ error: "unauthorized" }) };
+  }
   const onlyIds = Array.isArray(body.lead_ids) ? body.lead_ids.filter(x => Number.isInteger(x)).slice(0, 30) : null;
 
   try {

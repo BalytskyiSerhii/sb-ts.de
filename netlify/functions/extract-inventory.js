@@ -44,9 +44,42 @@ async function verifyUser(accessToken) {
   }
 }
 
+
+async function verifyTenantUser(accessToken, slug) {
+  if (!accessToken || !slug) return false;
+  try {
+    const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${accessToken}` },
+    });
+    if (!userRes.ok) return false;
+    const user = await userRes.json().catch(() => null);
+    if (!user || !user.id) return false;
+    const pRes = await sbFetch(
+      `profiles?id=eq.${encodeURIComponent(user.id)}&active=eq.true&select=tenant_id,tenants!inner(slug,active)`
+    );
+    const rows = await pRes.json().catch(() => []);
+    const p = Array.isArray(rows) && rows[0];
+    return !!(p && p.tenants && p.tenants.slug === slug && p.tenants.active !== false);
+  } catch { return false; }
+}
+function hasMonitorSecret(event) {
+  const expected = process.env.MONITOR_SECRET || "";
+  const got = String((event.headers || {})["x-monitor-secret"] || (event.headers || {})["X-Monitor-Secret"] || "");
+  if (!expected || expected.length < 24 || got.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ got.charCodeAt(i);
+  return diff === 0;
+}
+
 const SYSTEM = `Du bist ein Assistent, der ein Übergabeprotokoll (Transportgut-Liste) für eine Transport- und Montagefirma in Deutschland vorbereitet.
 Die Eingabe ist eine Möbelliste des Kunden als Text (Deutsch, Russisch, Ukrainisch oder Englisch) und/oder Fotos der Wohnung bzw. der Möbel.
 Extrahiere jede einzelne Position: Gegenstand, Anzahl, Zustand.
+WICHTIG: Alle Ausgabefelder (name, condition, damage_before, note) müssen
+ausschließlich auf Deutsch sein, unabhängig von der Sprache der Eingabe.
+Russische, ukrainische oder englische Bezeichnungen immer ins Deutsche
+übersetzen, z. B. "диван" -> "Sofa", "шкаф" -> "Kleiderschrank",
+"царапина слева" -> "Kratzer an der linken Seite". Keine kyrillischen
+Zeichen in der Ausgabe. Eigennamen von Marken dürfen bleiben.
 name: kurze deutsche Bezeichnung, z. B. "Kleiderschrank 3-türig", "Sofa 3-Sitzer", "Waschmaschine", "Umzugskarton". Maße nur übernehmen, wenn sie genannt oder klar erkennbar sind.
 qty: Anzahl als Zahl; wenn nicht genannt, 1. Kartons und Kleinteile sinnvoll zusammenfassen, z. B. "Umzugskarton" mit der genannten Anzahl.
 condition: kurzer deutscher Zustand NUR, wenn er genannt oder auf dem Foto klar sichtbar ist, z. B. "ohne sichtbare Schäden", "Gebrauchsspuren". Sonst leerer String.
@@ -57,7 +90,12 @@ Antworte NUR mit JSON, ohne Markdown:
 {"items":[{"name":"","qty":1,"condition":"","damage_before":"","note":""}]}`;
 
 function cleanItems(v) {
-  const s = (x, n) => String(x ?? "").trim().slice(0, n);
+  // Dokumente sind immer Deutsch: kyrillische Reste der KI verwerfen,
+  // statt sie in ein deutsches Übergabeprotokoll zu übernehmen.
+  const s = (x, n) => {
+    const t = String(x ?? "").trim().slice(0, n);
+    return /[\u0400-\u04FF]/.test(t) ? "" : t;
+  };
   const list = v && Array.isArray(v.items) ? v.items : [];
   return list
     .map((it) => {
@@ -104,7 +142,7 @@ async function extract(text, files) {
 exports.handler = async (event) => {
   const headers = {
     "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": "https://app.sb-ts.de",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
   };
@@ -143,7 +181,7 @@ exports.handler = async (event) => {
   }
 
   try {
-    if (!(await verifyUser(String(body.access_token || "")))) {
+    if (!(await verifyTenantUser(String(body.access_token || ""), slug))) {
       return { statusCode: 401, headers, body: JSON.stringify({ error: "unauthorized" }) };
     }
     const tRes = await sbFetch(`tenants?slug=eq.${encodeURIComponent(slug)}&select=id,active`);
