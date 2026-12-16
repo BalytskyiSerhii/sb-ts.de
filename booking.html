@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Termin online anfragen — S&amp;B Transport &amp; Service</title>
+<meta name="description" content="Freie Termine sehen und Umzug, Möbeltaxi oder Möbelmontage online anfragen. Mo–Fr 14:00–20:00, Sa–So 08:00–20:00.">
+<meta name="robots" content="index,follow">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#eef2f7;color:#16233a}
+  header{background:linear-gradient(135deg,#0b1f3a,#122c52);color:#fff;padding:22px 16px}
+  header .wrap,main{max-width:760px;margin:0 auto}
+  header h1{margin:0 0 6px;font-size:26px;letter-spacing:-.02em}
+  header p{margin:0;opacity:.85;line-height:1.5}
+  main{padding:16px}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 2px 8px rgba(15,35,70,.06)}
+  .langs{display:flex;gap:8px;margin-bottom:14px}
+  .langs button,.slot{border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer;color:#475569}
+  .langs button.on,.slot.on{background:#2563eb;border-color:#2563eb;color:#fff}
+  .day{border-top:1px solid #e2e8f0;padding:12px 0}
+  .day:first-of-type{border-top:0}
+  .day b{display:block;margin-bottom:8px}
+  .slots{display:flex;flex-wrap:wrap;gap:8px}
+  .none{color:#94a3b8;font-size:14px}
+  label{display:block;font-size:12px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.03em;margin-top:12px}
+  input,select,textarea{width:100%;padding:12px;border:1px solid #e2e8f0;border-radius:12px;font-size:15px;margin-top:5px;font-family:inherit}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  .submit{width:100%;margin-top:18px;background:#16a34a;border:0;color:#fff;border-radius:14px;padding:15px;font-size:16px;font-weight:800;cursor:pointer}
+  .submit:disabled{opacity:.55;cursor:wait}
+  .hint{color:#64748b;font-size:13.5px;line-height:1.55}
+  .msg{display:none;border-radius:12px;padding:13px;margin-top:14px;line-height:1.55}
+  .msg.ok{display:block;background:#dcfce7;border:1px solid #22c55e}
+  .msg.err{display:block;background:#fee2e2;border:1px solid #ef4444}
+  .hp{position:absolute;left:-9999px;opacity:0;height:0;overflow:hidden}
+  a{color:#2563eb}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1 id="t_title">Termin online anfragen</h1>
+  <p id="t_sub">Sehen Sie unsere freien Termine und fragen Sie Ihren Wunschtermin an. Wir bestätigen ihn persönlich per WhatsApp oder Telefon.</p>
+  <p style="margin-top:8px"><b>Mo–Fr 14:00–20:00 · Sa–So 08:00–20:00</b></p>
+</div></header>
+<main>
+  <div class="langs">
+    <button type="button" data-lang="de" class="on">Deutsch</button>
+    <button type="button" data-lang="ru">Русский</button>
+    <button type="button" data-lang="en">English</button>
+  </div>
+
+  <section class="card">
+    <h2 id="t_free" style="margin-top:0">Freie Termine</h2>
+    <p class="hint" id="t_free_hint">Nur freie Zeiten werden angezeigt. Ihre Anfrage ist erst nach unserer persönlichen Bestätigung verbindlich.</p>
+    <div id="days"><p class="hint" id="t_loading">Termine werden geladen …</p></div>
+  </section>
+
+  <form class="card" id="bookingForm">
+    <h2 id="t_form" style="margin-top:0">Ihre Anfrage</h2>
+    <p class="hint"><span id="t_selected">Ausgewählter Termin:</span> <b id="selectedSlot">—</b></p>
+    <div class="grid">
+      <div><label id="t_name" for="name">Name *</label><input id="name" required autocomplete="name"></div>
+      <div><label id="t_phone" for="phone">Telefon / WhatsApp *</label><input id="phone" required autocomplete="tel" placeholder="+49 …"></div>
+    </div>
+    <label id="t_service" for="service">Leistung</label>
+    <select id="service">
+      <option>Umzug</option><option>Möbeltaxi</option><option>Entrümpelung</option>
+      <option>Möbelmontage</option><option>Küchenmontage</option>
+      <option>Hausmeisterservice</option><option>Kurierdienste</option>
+    </select>
+    <div class="grid">
+      <div><label id="t_from" for="from">Abholadresse</label><input id="from" autocomplete="street-address" placeholder="Straße, PLZ, Ort"></div>
+      <div><label id="t_to" for="to">Zieladresse</label><input id="to" placeholder="Straße, PLZ, Ort"></div>
+    </div>
+    <label id="t_note" for="note">Was wird transportiert / montiert?</label>
+    <textarea id="note" rows="3" placeholder="z. B. Sofa, 2 Schränke, Doppelbett, 10 Kartons"></textarea>
+    <div class="hp" aria-hidden="true"><label>Website<input id="website" tabindex="-1" autocomplete="off"></label></div>
+    <label style="display:flex;gap:9px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:14px;color:#334155">
+      <input id="consent" type="checkbox" required style="width:auto;margin-top:3px">
+      <span id="t_consent">Ich stimme zu, dass S&amp;B Transport &amp; Service meine Angaben zur Terminbestätigung per Telefon/WhatsApp nutzt.</span>
+    </label>
+    <button class="submit" id="submitBtn" type="submit">Terminanfrage senden</button>
+    <div class="msg" id="msg" role="status"></div>
+    <p class="hint" style="margin-top:14px">
+      <span id="t_ai">🤖 Preis in 1 Minute: unser KI-Assistent auf sb-ts.de rechnet sofort eine faire Preisspanne.</span><br>
+      WhatsApp: <a href="https://wa.me/4917641482060">+4917641482060</a> ·
+      <a href="/">sb-ts.de</a>
+    </p>
+  </form>
+</main>
+<script>
+"use strict";
+var I18N = {
+  de: {
+    title: "Termin online anfragen",
+    sub: "Sehen Sie unsere freien Termine und fragen Sie Ihren Wunschtermin an. Wir bestätigen ihn persönlich per WhatsApp oder Telefon.",
+    free: "Freie Termine",
+    freeHint: "Nur freie Zeiten werden angezeigt. Ihre Anfrage ist erst nach unserer persönlichen Bestätigung verbindlich.",
+    loading: "Termine werden geladen …",
+    form: "Ihre Anfrage", selected: "Ausgewählter Termin:",
+    name: "Name *", phone: "Telefon / WhatsApp *", service: "Leistung",
+    from: "Abholadresse", to: "Zieladresse", note: "Was wird transportiert / montiert?",
+    consent: "Ich stimme zu, dass S&B Transport & Service meine Angaben zur Terminbestätigung per Telefon/WhatsApp nutzt.",
+    submit: "Terminanfrage senden", sending: "Wird gesendet …",
+    noSlots: "ausgebucht", choose: "Bitte zuerst einen freien Termin auswählen.",
+    ok: "Vielen Dank! Ihre Terminanfrage ist eingegangen. Wir bestätigen den Termin persönlich per WhatsApp oder Telefon.",
+    taken: "Dieser Termin wurde gerade vergeben. Bitte wählen Sie eine andere freie Zeit.",
+    error: "Die Anfrage konnte nicht gesendet werden. Bitte schreiben Sie uns per WhatsApp: +4917641482060",
+    disabled: "Online-Termine sind gerade deaktiviert. Bitte schreiben Sie uns per WhatsApp: +4917641482060",
+    weekdays: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
+  },
+  ru: {
+    title: "Онлайн-бронь даты",
+    sub: "Посмотрите свободные даты и отправьте заявку на удобное время. Мы подтвердим термин лично в WhatsApp или по телефону.",
+    free: "Свободные термины",
+    freeHint: "Показано только свободное время. Заявка становится обязательной только после нашего личного подтверждения.",
+    loading: "Загружаем термины …",
+    form: "Ваша заявка", selected: "Выбранный термин:",
+    name: "Имя *", phone: "Телефон / WhatsApp *", service: "Услуга",
+    from: "Адрес погрузки", to: "Адрес выгрузки", note: "Что перевозим / собираем?",
+    consent: "Согласен, что S&B Transport & Service использует мои данные для подтверждения термина по телефону/WhatsApp.",
+    submit: "Отправить заявку на термин", sending: "Отправляем …",
+    noSlots: "занято", choose: "Сначала выберите свободный термин.",
+    ok: "Спасибо! Заявка получена. Мы подтвердим термин лично в WhatsApp или по телефону.",
+    taken: "Этот термин только что заняли. Выберите другое свободное время.",
+    error: "Заявку отправить не удалось. Напишите нам в WhatsApp: +4917641482060",
+    disabled: "Онлайн-бронь сейчас выключена. Напишите нам в WhatsApp: +4917641482060",
+    weekdays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
+  },
+  en: {
+    title: "Request a date online",
+    sub: "See our available dates and request your preferred slot. We confirm it personally via WhatsApp or phone.",
+    free: "Available dates",
+    freeHint: "Only free times are shown. Your request becomes binding only after our personal confirmation.",
+    loading: "Loading dates …",
+    form: "Your request", selected: "Selected slot:",
+    name: "Name *", phone: "Phone / WhatsApp *", service: "Service",
+    from: "Pickup address", to: "Destination address", note: "What will be moved / assembled?",
+    consent: "I agree that S&B Transport & Service may use my details to confirm the appointment by phone/WhatsApp.",
+    submit: "Send date request", sending: "Sending …",
+    noSlots: "fully booked", choose: "Please choose an available slot first.",
+    ok: "Thank you! Your date request has been received. We will confirm it personally via WhatsApp or phone.",
+    taken: "This slot was just taken. Please choose another available time.",
+    error: "The request could not be sent. Please message us on WhatsApp: +4917641482060",
+    disabled: "Online booking is currently disabled. Please message us on WhatsApp: +4917641482060",
+    weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  },
+};
+var lang = new URLSearchParams(location.search).get("lang") || "de";
+if (!I18N[lang]) lang = "de";
+var tenantSlug = new URLSearchParams(location.search).get("c") || "sb-transport";
+var selected = null;
+var daysData = [];
+
+function t(key) { return I18N[lang][key]; }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function fmtDate(iso) {
+  var p = iso.split("-");
+  return p[2] + "." + p[1] + "." + p[0];
+}
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.title = t("title") + " — S&B Transport & Service";
+  document.getElementById("t_title").textContent = t("title");
+  document.getElementById("t_sub").textContent = t("sub");
+  document.getElementById("t_free").textContent = t("free");
+  document.getElementById("t_free_hint").textContent = t("freeHint");
+  document.getElementById("t_form").textContent = t("form");
+  document.getElementById("t_selected").textContent = t("selected");
+  document.getElementById("t_name").textContent = t("name");
+  document.getElementById("t_phone").textContent = t("phone");
+  document.getElementById("t_service").textContent = t("service");
+  document.getElementById("t_from").textContent = t("from");
+  document.getElementById("t_to").textContent = t("to");
+  document.getElementById("t_note").textContent = t("note");
+  document.getElementById("t_consent").textContent = t("consent");
+  document.getElementById("submitBtn").textContent = t("submit");
+  document.querySelectorAll(".langs button").forEach(function (b) {
+    b.classList.toggle("on", b.dataset.lang === lang);
+  });
+  renderDays();
+  renderSelected();
+}
+function renderSelected() {
+  document.getElementById("selectedSlot").textContent = selected
+    ? fmtDate(selected.date) + " · " + selected.time + " Uhr"
+    : "—";
+}
+function renderDays() {
+  var box = document.getElementById("days");
+  if (!daysData.length) {
+    box.innerHTML = '<p class="hint">' + esc(t("loading")) + "</p>";
+    return;
+  }
+  box.innerHTML = daysData.map(function (day) {
+    var slots = day.slots.length
+      ? '<div class="slots">' + day.slots.map(function (time) {
+          var on = selected && selected.date === day.date && selected.time === time;
+          return '<button type="button" class="slot' + (on ? " on" : "") +
+            '" data-date="' + esc(day.date) + '" data-time="' + esc(time) + '">' +
+            esc(time) + "</button>";
+        }).join("") + "</div>"
+      : '<span class="none">' + esc(t("noSlots")) + "</span>";
+    return '<div class="day"><b>' + esc(t("weekdays")[day.weekday]) + ", " +
+      esc(fmtDate(day.date)) + "</b>" + slots + "</div>";
+  }).join("");
+  box.querySelectorAll(".slot").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      selected = { date: btn.dataset.date, time: btn.dataset.time };
+      renderDays();
+      renderSelected();
+      document.getElementById("bookingForm").scrollIntoView({ behavior: "smooth" });
+    });
+  });
+}
+function showMsg(kind, text) {
+  var msg = document.getElementById("msg");
+  msg.className = "msg " + kind;
+  msg.textContent = text;
+}
+async function loadSlots() {
+  try {
+    var res = await fetch("/.netlify/functions/booking?tenant_slug=" +
+      encodeURIComponent(tenantSlug));
+    var data = await res.json();
+    if (!data.ok) throw new Error(data.error || "load");
+    if (data.enabled === false) {
+      document.getElementById("days").innerHTML =
+        '<p class="hint">' + esc(t("disabled")) + "</p>";
+      document.getElementById("submitBtn").disabled = true;
+      return;
+    }
+    daysData = data.days || [];
+    renderDays();
+  } catch (e) {
+    document.getElementById("days").innerHTML =
+      '<p class="hint">' + esc(t("error")) + "</p>";
+  }
+}
+document.querySelectorAll(".langs button").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    lang = btn.dataset.lang;
+    applyLang();
+  });
+});
+document.getElementById("bookingForm").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  if (!selected) { showMsg("err", t("choose")); return; }
+  var btn = document.getElementById("submitBtn");
+  btn.disabled = true;
+  btn.textContent = t("sending");
+  try {
+    var res = await fetch("/.netlify/functions/booking", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tenant_slug: tenantSlug,
+        job_date: selected.date,
+        job_time: selected.time,
+        name: document.getElementById("name").value.trim(),
+        phone: document.getElementById("phone").value.trim(),
+        service: document.getElementById("service").value,
+        from_addr: document.getElementById("from").value.trim(),
+        to_addr: document.getElementById("to").value.trim(),
+        note: document.getElementById("note").value.trim(),
+        consent: document.getElementById("consent").checked,
+        website: document.getElementById("website").value,
+        page_url: location.href,
+      }),
+    });
+    var data = await res.json().catch(function () { return {}; });
+    if (res.status === 409 && data.error === "slot_taken") {
+      selected = null;
+      daysData = data.days || daysData;
+      renderDays(); renderSelected();
+      showMsg("err", t("taken"));
+      return;
+    }
+    if (!res.ok || !data.ok) throw new Error(data.error || "send");
+    showMsg("ok", t("ok") + (data.estimated_price
+      ? " (" + data.estimated_price + ")" : ""));
+    e.target.reset();
+    selected = null;
+    renderSelected();
+    await loadSlots();
+  } catch (err) {
+    showMsg("err", t("error"));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = t("submit");
+  }
+});
+applyLang();
+loadSlots();
+</script>
+</body>
+</html>
