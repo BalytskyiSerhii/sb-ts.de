@@ -13,7 +13,9 @@ const API_KEY = process.env.GEMINI_API_KEY;
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
 const MAX_TEXT = 20000;
-const MAX_FILE_B64 = 6_500_000; // ~4,8 МБ файла; тело Netlify Function ограничено ~6 МБ
+const MAX_FILE_B64 = 6_500_000; // один файл, обратная совместимость
+const MAX_FILES = 8;
+const MAX_TOTAL_B64 = 5_800_000; // суммарно все файлы; тело Netlify Function ~6 МБ
 const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"];
 
 async function sbFetch(path, opts = {}) {
@@ -77,10 +79,12 @@ function cleanLead(v) {
   };
 }
 
-async function extract(text, file) {
+async function extract(text, files) {
   const today = new Date().toISOString().slice(0, 10);
-  const parts = [{ text: `Heutiges Datum: ${today}\n\nAnfrage:\n${text || "(kein Text, siehe Datei)"}` }];
-  if (file) parts.push({ inlineData: { mimeType: file.mime, data: file.data } });
+  const parts = [{ text: `Heutiges Datum: ${today}\n\nAnfrage:\n${text || "(kein Text, siehe Dateien)"}` }];
+  for (const file of files || []) {
+    parts.push({ inlineData: { mimeType: file.mime, data: file.data } });
+  }
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
     {
@@ -119,19 +123,32 @@ exports.handler = async (event) => {
 
   const slug = String(body.tenant_slug || "").trim().toLowerCase().slice(0, 60);
   const text = String(body.text || "").trim().slice(0, MAX_TEXT);
-  let file = null;
-  if (body.file && body.file.data) {
-    const mime = String(body.file.mime || "");
-    const data = String(body.file.data || "");
+  // Несколько фото/скриншотов сразу (до 8); старый одиночный file тоже принимаем.
+  const rawFiles = Array.isArray(body.files) && body.files.length
+    ? body.files
+    : (body.file && body.file.data ? [body.file] : []);
+  if (rawFiles.length > MAX_FILES) {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: "too_many_files" }) };
+  }
+  const files = [];
+  let totalB64 = 0;
+  for (const raw of rawFiles) {
+    const mime = String((raw && raw.mime) || "");
+    const data = String((raw && raw.data) || "");
+    if (!data) continue;
     if (!ALLOWED_MIME.includes(mime)) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: "bad_file_type" }) };
     }
     if (data.length > MAX_FILE_B64) {
       return { statusCode: 413, headers, body: JSON.stringify({ error: "file_too_large" }) };
     }
-    file = { mime, data };
+    totalB64 += data.length;
+    if (totalB64 > MAX_TOTAL_B64) {
+      return { statusCode: 413, headers, body: JSON.stringify({ error: "files_too_large" }) };
+    }
+    files.push({ mime, data });
   }
-  if (!slug || (!text && !file)) {
+  if (!slug || (!text && !files.length)) {
     return { statusCode: 400, headers, body: JSON.stringify({ error: "bad_request" }) };
   }
 
@@ -144,7 +161,7 @@ exports.handler = async (event) => {
     const tenant = Array.isArray(tRows) && tRows[0] && tRows[0].active !== false ? tRows[0] : null;
     if (!tenant) return { statusCode: 404, headers, body: JSON.stringify({ error: "tenant_not_found" }) };
 
-    const lead = await extract(text, file);
+    const lead = await extract(text, files);
     return { statusCode: 200, headers, body: JSON.stringify({ ok: true, lead }) };
   } catch (e) {
     console.error("extract-lead error", e && e.message);
