@@ -1,0 +1,156 @@
+// ИИ-приём лида: распознаёт заявку клиента из текста и/или файла
+// (фото, скриншот переписки, PDF) в поля лида трекера.
+// Работает как Netlify Function на sb-ts.de — там уже настроены
+// GEMINI_API_KEY и доступ к Supabase, как у monitor.js и triage.js.
+// Трекер (app.sb-ts.de) вызывает её кросс-доменно, поэтому CORS открыт,
+// но запрос обязан нести access_token вошедшего пользователя трекера:
+// токен проверяется через Supabase Auth, случайный посетитель функцию
+// не дёрнет и квоту Gemini не сожжёт.
+// Цену функция НЕ выдумывает: переносит только явно названную в заявке.
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const API_KEY = process.env.GEMINI_API_KEY;
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+
+const MAX_TEXT = 20000;
+const MAX_FILE_B64 = 6_500_000; // ~4,8 МБ файла; тело Netlify Function ограничено ~6 МБ
+const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"];
+
+async function sbFetch(path, opts = {}) {
+  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...opts,
+    headers: {
+      apikey: SERVICE_KEY,
+      Authorization: `Bearer ${SERVICE_KEY}`,
+      "Content-Type": "application/json",
+      ...(opts.headers || {}),
+    },
+  });
+}
+
+// Проверка, что запрос пришёл от вошедшего пользователя трекера.
+async function verifyUser(accessToken) {
+  if (!accessToken) return false;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${accessToken}` },
+    });
+    if (!res.ok) return false;
+    const user = await res.json().catch(() => null);
+    return !!(user && user.id);
+  } catch {
+    return false;
+  }
+}
+
+const SYSTEM = `Du bist ein Assistent, der Kundenanfragen für eine Transport- und Montagefirma in Deutschland in strukturierte Lead-Daten verwandelt.
+Die Anfrage kann als Text vorliegen und/oder als Bild/PDF (Screenshot eines Chats, Foto, Dokument). Sprachen: Deutsch, Russisch, Ukrainisch, Englisch.
+Extrahiere NUR, was wirklich in der Anfrage steht. Erfinde nichts: fehlende Felder als leeren String lassen.
+Preis: NUR übernehmen, wenn der Kunde selbst einen Preis oder ein Budget nennt. Niemals einen Preis schätzen oder erfinden.
+Datum als YYYY-MM-DD, wenn erkennbar (heutiges Datum steht in der Anfrage-Nachricht); sonst leer. Uhrzeit als HH:MM oder leer.
+Telefon im internationalen Format mit +49, wenn erkennbar.
+service: kurze Bezeichnung, z. B. "Umzug", "Möbeltaxi", "Entrümpelung", "Möbelmontage", "Küchenmontage", "Hausmeisterservice", "Kurierdienst", "Webdesign / Website".
+source: erkennbarer Kanal, z. B. "WhatsApp", "Kleinanzeigen", "E-Mail", sonst "🤖 ИИ-приём".
+note: kurze Zusammenfassung auf Russisch mit allen wichtigen Details, die in kein anderes Feld passen.
+Antworte NUR mit JSON, ohne Markdown:
+{"name":"","phone":"","email":"","service":"","from_addr":"","to_addr":"","job_date":"","job_time":"","price":"","source":"","floors":"","furniture":"","language":"","note":""}`;
+
+function cleanLead(v) {
+  const s = (x, n) => String(x ?? "").trim().slice(0, n);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(s(v.job_date, 10)) ? s(v.job_date, 10) : "";
+  const time = /^\d{1,2}:\d{2}$/.test(s(v.job_time, 5)) ? s(v.job_time, 5) : "";
+  return {
+    name: s(v.name, 120),
+    phone: s(v.phone, 40),
+    email: s(v.email, 120),
+    service: s(v.service, 120),
+    from_addr: s(v.from_addr, 250),
+    to_addr: s(v.to_addr, 250),
+    job_date: date,
+    job_time: time,
+    price: s(v.price, 120),
+    source: s(v.source, 80) || "🤖 ИИ-приём",
+    floors: s(v.floors, 200),
+    furniture: s(v.furniture, 600),
+    language: s(v.language, 40),
+    note: s(v.note, 1500),
+  };
+}
+
+async function extract(text, file) {
+  const today = new Date().toISOString().slice(0, 10);
+  const parts = [{ text: `Heutiges Datum: ${today}\n\nAnfrage:\n${text || "(kein Text, siehe Datei)"}` }];
+  if (file) parts.push({ inlineData: { mimeType: file.mime, data: file.data } });
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": API_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: "user", parts }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 1200 },
+      }),
+    }
+  );
+  if (!res.ok) throw new Error("Gemini " + res.status);
+  const data = await res.json();
+  const out = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+  const m = out.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error("no json");
+  return cleanLead(JSON.parse(m[0]));
+}
+
+exports.handler = async (event) => {
+  const headers = {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+  };
+  if (event.httpMethod === "OPTIONS") return { statusCode: 204, headers, body: "" };
+  if (event.httpMethod !== "POST") return { statusCode: 405, headers, body: "{}" };
+  if (!API_KEY || !SUPABASE_URL || !SERVICE_KEY) {
+    return { statusCode: 503, headers, body: JSON.stringify({ error: "not_configured" }) };
+  }
+  let body;
+  try { body = JSON.parse(event.body || "{}"); }
+  catch { return { statusCode: 400, headers, body: JSON.stringify({ error: "bad_json" }) }; }
+
+  const slug = String(body.tenant_slug || "").trim().toLowerCase().slice(0, 60);
+  const text = String(body.text || "").trim().slice(0, MAX_TEXT);
+  let file = null;
+  if (body.file && body.file.data) {
+    const mime = String(body.file.mime || "");
+    const data = String(body.file.data || "");
+    if (!ALLOWED_MIME.includes(mime)) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: "bad_file_type" }) };
+    }
+    if (data.length > MAX_FILE_B64) {
+      return { statusCode: 413, headers, body: JSON.stringify({ error: "file_too_large" }) };
+    }
+    file = { mime, data };
+  }
+  if (!slug || (!text && !file)) {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: "bad_request" }) };
+  }
+
+  try {
+    if (!(await verifyUser(String(body.access_token || "")))) {
+      return { statusCode: 401, headers, body: JSON.stringify({ error: "unauthorized" }) };
+    }
+    const tRes = await sbFetch(`tenants?slug=eq.${encodeURIComponent(slug)}&select=id,active`);
+    const tRows = await tRes.json().catch(() => []);
+    const tenant = Array.isArray(tRows) && tRows[0] && tRows[0].active !== false ? tRows[0] : null;
+    if (!tenant) return { statusCode: 404, headers, body: JSON.stringify({ error: "tenant_not_found" }) };
+
+    const lead = await extract(text, file);
+    return { statusCode: 200, headers, body: JSON.stringify({ ok: true, lead }) };
+  } catch (e) {
+    console.error("extract-lead error", e && e.message);
+    return { statusCode: 500, headers, body: JSON.stringify({ error: "server" }) };
+  }
+};
+
+// Для локальных тестов чистой логики.
+exports._cleanLead = cleanLead;
