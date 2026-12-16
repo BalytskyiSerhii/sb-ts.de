@@ -1,0 +1,398 @@
+// Парсинг почты в лиды (этап 5, версия 1.2.0, 2026-12-16).
+// Работает как Netlify Function на sb-ts.de (там GEMINI_API_KEY, Supabase
+// и VAPID), деплоится в netlify/functions/email-lead.js.
+//
+// Два входа:
+// 1) Вебхук пересылки почты: сервис входящей почты (Resend Inbound,
+//    Cloudflare Email Routing + Worker или любой форвардер) шлёт письмо
+//    JSON-ом на адрес тенанта leads+<slug>@sb-ts.de. Запрос обязан нести
+//    заголовок X-Email-Secret = env EMAIL_WEBHOOK_SECRET (>= 24 символа),
+//    иначе 401. Тенант определяется по адресу получателя или tenant_slug.
+// 2) Ручная вставка письма из трекера: access_token вошедшего пользователя
+//    и проверка принадлежности тенанту, как у extract-lead.
+//
+// Gemini классифицирует письмо (заявка / не заявка) и извлекает поля.
+// Не заявки и письма ниже порога уверенности НЕ сохраняются вообще:
+// чужая почта в базу не попадает. Заявка становится лидом с фактами,
+// рекомендованной ценой калькулятора (считает код по ставкам тенанта,
+// не модель), немецким шаблоном ответа и русским переводом, push-ом.
+// Дедуп: message-id, ссылка портала, телефон за 7 дней.
+const webpush = require("web-push");
+
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const API_KEY = process.env.GEMINI_API_KEY;
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY;
+const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY;
+const MIN_CONFIDENCE = 60;
+const MAX_TEXT = 30000;
+
+if (VAPID_PUBLIC && VAPID_PRIVATE) {
+  webpush.setVapidDetails("mailto:balytskyiserhii@gmail.com", VAPID_PUBLIC, VAPID_PRIVATE);
+}
+
+async function sbFetch(path, opts = {}) {
+  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...opts,
+    headers: {
+      apikey: SERVICE_KEY,
+      Authorization: `Bearer ${SERVICE_KEY}`,
+      "Content-Type": "application/json",
+      ...(opts.headers || {}),
+    },
+  });
+}
+
+function secretOk(event) {
+  const expected = process.env.EMAIL_WEBHOOK_SECRET || "";
+  const h = event.headers || {};
+  const got = String(h["x-email-secret"] || h["X-Email-Secret"] || "");
+  if (!expected || expected.length < 24 || got.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ got.charCodeAt(i);
+  return diff === 0;
+}
+
+async function verifyTenantUser(accessToken, slug) {
+  if (!accessToken || !slug) return false;
+  try {
+    const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${accessToken}` },
+    });
+    if (!userRes.ok) return false;
+    const user = await userRes.json().catch(() => null);
+    if (!user || !user.id) return false;
+    const pRes = await sbFetch(
+      `profiles?id=eq.${encodeURIComponent(user.id)}&active=eq.true&select=tenant_id,tenants!inner(slug,active)`
+    );
+    const rows = await pRes.json().catch(() => []);
+    const p = Array.isArray(rows) && rows[0];
+    return !!(p && p.tenants && p.tenants.slug === slug && p.tenants.active !== false);
+  } catch { return false; }
+}
+
+// Нормализация письма из разных форвардеров в один вид.
+function normalizeEmail(body) {
+  const d = (body && body.data && typeof body.data === "object") ? body.data : body || {};
+  const s = (x, n) => String(x ?? "").trim().slice(0, n);
+  const addr = (x) => {
+    if (!x) return "";
+    if (typeof x === "string") return x;
+    if (Array.isArray(x)) return addr(x[0]);
+    return x.email || x.address || "";
+  };
+  const html = s(d.html || d.html_body || "", MAX_TEXT);
+  let text = s(d.text || d.text_body || d.body || "", MAX_TEXT);
+  if (!text && html) {
+    text = html
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/p>/gi, "\n")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+      .replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, MAX_TEXT);
+  }
+  const to = addr(d.to || d.recipient || d.envelope_to || body.to);
+  let slug = s(body.tenant_slug || d.tenant_slug || "", 60).toLowerCase();
+  if (!slug) {
+    const m = to.toLowerCase().match(/leads\+([a-z0-9-]+)@/);
+    if (m) slug = m[1];
+  }
+  return {
+    slug,
+    messageId: s(d.message_id || d.messageId || d.id || body.message_id || "", 250),
+    from: s(addr(d.from || d.sender || body.from), 200),
+    subject: s(d.subject || body.subject || "", 300),
+    text,
+  };
+}
+
+const SYSTEM = `Du bist ein Assistent einer Transport- und Montagefirma in Deutschland.
+Du bekommst eine E-Mail (oft eine Portal-Benachrichtigung: MyHammer, CHECK24,
+Kleinanzeigen, Umzugsportale, Kontaktformular). Entscheide zuerst:
+ist das eine echte Kundenanfrage für Umzug, Möbeltaxi, Entrümpelung,
+Möbel-/Küchenmontage, Hausmeisterservice, Kurierdienst oder Webdesign?
+Rechnungen, Werbung, Newsletter, Passwort-Mails, Versandbestätigungen und
+reine Systemnachrichten sind KEINE Anfrage.
+Extrahiere NUR, was wirklich in der E-Mail steht. Erfinde nichts.
+Preis/Budget nur übernehmen, wenn der Kunde ihn nennt; niemals schätzen.
+Datum YYYY-MM-DD, Uhrzeit HH:MM, Telefon international mit +49.
+service, floors und furniture immer auf Deutsch (keine kyrillischen Zeichen),
+auch wenn die E-Mail Russisch/Ukrainisch/Englisch ist.
+portal: erkennbares Portal, z. B. "MyHammer", "CHECK24 Profis",
+"Kleinanzeigen", sonst "E-Mail". portal_url: direkter Link zur Anfrage im
+Portal, wenn in der E-Mail vorhanden, sonst leer.
+volume_m3 und rooms: nur Zahlen, wenn erkennbar oder aus der Möbelliste
+sicher ableitbar, sonst 0. distance_km nur, wenn genannt, sonst 0.
+reply_de: höflicher deutscher Antwortentwurf an den Kunden für das Portal
+oder WhatsApp: Dank, kurze Bestätigung der Eckdaten, Preisspanne NUR als
+Platzhalter {{PREIS}} (den Preis setzt das System), Bitte um Fotos und
+genaue Adressen/Etagen, falls Angaben fehlen, Unterschrift mit Firmenname
+{{FIRMA}} und Telefon {{TELEFON}}. Keine Versprechen zur Versicherung der
+Transportgüter, keine Pianotransporte, keine Lagerung anbieten.
+reply_ru: russische Übersetzung von reply_de für den Inhaber, Platzhalter
+{{PREIS}}, {{FIRMA}}, {{TELEFON}} unverändert lassen.
+note: kurze interne Zusammenfassung auf Russisch.
+Antworte NUR mit JSON, ohne Markdown:
+{"is_lead":true,"confidence":0,"name":"","phone":"","email":"","service":"","from_addr":"","to_addr":"","job_date":"","job_time":"","price":"","portal":"","portal_url":"","floors":"","furniture":"","volume_m3":0,"rooms":0,"distance_km":0,"language":"","reply_de":"","reply_ru":"","note":""}`;
+
+function cleanResult(v) {
+  const s = (x, n) => String(x ?? "").trim().slice(0, n);
+  const de = (x, n) => {
+    const t = s(x, n);
+    return /[\u0400-\u04FF]/.test(t) ? "" : t;
+  };
+  const num = (x, max) => {
+    const n = Number(String(x ?? "").replace(",", "."));
+    return Number.isFinite(n) && n > 0 && n <= max ? n : 0;
+  };
+  const url = s(v.portal_url, 500);
+  return {
+    is_lead: v.is_lead === true,
+    confidence: Math.max(0, Math.min(100, Math.round(Number(v.confidence) || 0))),
+    name: s(v.name, 120),
+    phone: s(v.phone, 40),
+    email: s(v.email, 120),
+    service: de(v.service, 120),
+    from_addr: s(v.from_addr, 250),
+    to_addr: s(v.to_addr, 250),
+    job_date: /^\d{4}-\d{2}-\d{2}$/.test(s(v.job_date, 10)) ? s(v.job_date, 10) : "",
+    job_time: /^\d{1,2}:\d{2}$/.test(s(v.job_time, 5)) ? s(v.job_time, 5) : "",
+    price: s(v.price, 120),
+    portal: s(v.portal, 80) || "E-Mail",
+    portal_url: /^https:\/\//i.test(url) ? url : "",
+    floors: de(v.floors, 200),
+    furniture: de(v.furniture, 800),
+    volume_m3: num(v.volume_m3, 200),
+    rooms: num(v.rooms, 20),
+    distance_km: num(v.distance_km, 3000),
+    language: s(v.language, 40),
+    reply_de: de(v.reply_de, 2500),
+    reply_ru: s(v.reply_ru, 2500),
+    note: s(v.note, 1500),
+  };
+}
+
+// Рекомендованная цена: считает код по ставкам тенанта, не модель.
+// Вилка ±15%, округление до 10 €. Владелец правит вручную в карточке.
+function recommendPrice(x, settings) {
+  const t = settings || {};
+  const rate2 = Number(t.rate_team2) || 100;
+  const rate3 = Number(t.rate_team3) || 130;
+  const rateTaxi = Number(t.rate_moebeltaxi) || 89;
+  const service = (x.service || "").toLowerCase();
+  const isTaxi = service.includes("möbeltaxi") || service.includes("moebeltaxi");
+  const isClearance = service.includes("entrümpelung") || service.includes("entruempelung");
+  const volume = x.volume_m3 || (x.rooms ? x.rooms * 8 : 0);
+  let crew = 2;
+  if (volume > 18 || x.rooms >= 3) crew = 3;
+  if (volume > 32 || x.rooms >= 4) crew = 4;
+  const rate = isTaxi ? rateTaxi : crew >= 3 ? rate3 : rate2;
+  let hours = volume ? Math.max(2, volume / 4.5) : x.rooms ? 2 + x.rooms * 1.5 : 3;
+  const floorsText = (x.floors || "").toLowerCase();
+  const floorMatch = floorsText.match(/(\d+)\.\s*(stock|etage|og)/);
+  if (floorMatch && !/aufzug|lift/.test(floorsText.replace(/kein aufzug|ohne aufzug/g, ""))) {
+    hours += Math.min(2, Number(floorMatch[1]) * 0.4);
+  }
+  if (isTaxi) hours = Math.max(2, Math.min(hours, 4));
+  let total = hours * rate;
+  if (isClearance && volume) total += volume * 32; // Entsorgung 25-40 €/m³, середина
+  if (x.distance_km > 60) total += (x.distance_km * 2 / 70) * rate; // дорога туда-обратно
+  const round10 = (n) => Math.max(50, Math.round(n / 10) * 10);
+  const low = round10(total * 0.85);
+  const high = round10(total * 1.15);
+  return {
+    text: low === high ? `${low} €` : `${low}–${high} €`,
+    low, high, crew, hours: Math.round(hours * 2) / 2, rate,
+  };
+}
+
+async function classify(email) {
+  const today = new Date().toISOString().slice(0, 10);
+  const prompt =
+    `Heutiges Datum: ${today}\nVon: ${email.from || "-"}\nBetreff: ${email.subject || "-"}\n\n${email.text}`;
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": API_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 2000 },
+      }),
+    }
+  );
+  if (!res.ok) throw new Error("Gemini " + res.status);
+  const data = await res.json();
+  const out = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+  const m = out.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error("no json");
+  return cleanResult(JSON.parse(m[0]));
+}
+
+async function findDuplicate(tenantId, email, x) {
+  const checks = [];
+  if (email.messageId) {
+    checks.push(`leads?tenant_id=eq.${tenantId}&email_message_id=eq.${encodeURIComponent(email.messageId)}&select=id&limit=1`);
+  }
+  if (x.portal_url) {
+    checks.push(`leads?tenant_id=eq.${tenantId}&source_url=eq.${encodeURIComponent(x.portal_url)}&select=id&limit=1`);
+  }
+  if (x.phone) {
+    const since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+    checks.push(`leads?tenant_id=eq.${tenantId}&phone=eq.${encodeURIComponent(x.phone)}&created_at=gte.${since}&select=id&limit=1`);
+  }
+  for (const q of checks) {
+    const res = await sbFetch(q);
+    const rows = await res.json().catch(() => []);
+    if (Array.isArray(rows) && rows[0]) return rows[0].id;
+  }
+  return null;
+}
+
+async function sendPush(tenantId, lead, priceText) {
+  if (!VAPID_PUBLIC || !VAPID_PRIVATE) return;
+  const res = await sbFetch(`push_subscriptions?tenant_id=eq.${tenantId}&select=*`);
+  const subs = await res.json().catch(() => []);
+  if (!Array.isArray(subs)) return;
+  const payload = JSON.stringify({
+    title: `📧 Новый лид из почты: ${lead.service || "Заявка"}`,
+    body: [lead.from_addr, priceText].filter(Boolean).join(" · ") || "Откройте трекер: цена и шаблон ответа готовы",
+    url: "https://app.sb-ts.de",
+  });
+  for (const s of subs) {
+    try {
+      await webpush.sendNotification(
+        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+        payload
+      );
+    } catch (e) {
+      if (e && (e.statusCode === 404 || e.statusCode === 410)) {
+        await sbFetch(`push_subscriptions?id=eq.${s.id}`, { method: "DELETE" }).catch(() => {});
+      }
+    }
+  }
+}
+
+exports.handler = async (event) => {
+  const headers = {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "https://app.sb-ts.de",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, X-Email-Secret",
+  };
+  if (event.httpMethod === "OPTIONS") return { statusCode: 204, headers, body: "" };
+  if (event.httpMethod !== "POST") return { statusCode: 405, headers, body: "{}" };
+  if (!API_KEY || !SUPABASE_URL || !SERVICE_KEY) {
+    return { statusCode: 503, headers, body: JSON.stringify({ error: "not_configured" }) };
+  }
+  let body;
+  try { body = JSON.parse(event.body || "{}"); }
+  catch { return { statusCode: 400, headers, body: JSON.stringify({ error: "bad_json" }) }; }
+
+  const email = normalizeEmail(body);
+  if (!email.slug || !email.text) {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: "bad_request" }) };
+  }
+
+  try {
+    const manual = !!body.access_token;
+    const authorized = manual
+      ? await verifyTenantUser(String(body.access_token || ""), email.slug)
+      : secretOk(event);
+    if (!authorized) {
+      return { statusCode: 401, headers, body: JSON.stringify({ error: "unauthorized" }) };
+    }
+    const tRes = await sbFetch(`tenants?slug=eq.${encodeURIComponent(email.slug)}&select=id,name,settings,active`);
+    const tRows = await tRes.json().catch(() => []);
+    const tenant = Array.isArray(tRows) && tRows[0] && tRows[0].active !== false ? tRows[0] : null;
+    if (!tenant) return { statusCode: 404, headers, body: JSON.stringify({ error: "tenant_not_found" }) };
+    const settings = tenant.settings || {};
+    if ((settings.email_leads || {}).enabled === false) {
+      return { statusCode: 200, headers, body: JSON.stringify({ ok: true, ignored: "disabled" }) };
+    }
+
+    const x = await classify(email);
+    if (!x.is_lead || x.confidence < MIN_CONFIDENCE) {
+      // Не заявка: ничего не сохраняем, чужая почта в базу не попадает.
+      return { statusCode: 200, headers, body: JSON.stringify({ ok: true, ignored: "not_a_lead", confidence: x.confidence }) };
+    }
+
+    const dupId = await findDuplicate(tenant.id, email, x);
+    if (dupId) {
+      return { statusCode: 200, headers, body: JSON.stringify({ ok: true, deduped: true, lead_id: dupId }) };
+    }
+
+    const rec = recommendPrice(x, settings);
+    const company = settings.company_name || tenant.name || "S&B Transport & Service";
+    const phone = settings.phone || "";
+    const fill = (tpl) => String(tpl || "")
+      .replaceAll("{{PREIS}}", rec.text)
+      .replaceAll("{{FIRMA}}", company)
+      .replaceAll("{{TELEFON}}", phone);
+    const noteLines = [
+      x.note,
+      x.email ? "Email: " + x.email : "",
+      x.floors ? "Этажи/лифт: " + x.floors : "",
+      x.furniture ? "Мебель/объём: " + x.furniture : "",
+      x.volume_m3 ? "Объём: ~" + x.volume_m3 + " м³" : "",
+      x.rooms ? "Комнат: " + x.rooms : "",
+      x.distance_km ? "Расстояние: " + x.distance_km + " км" : "",
+      x.language ? "Язык клиента: " + x.language : "",
+      "Рекомендация калькулятора: " + rec.text +
+        " (" + rec.crew + " чел., ~" + rec.hours + " ч × " + rec.rate + " €/ч)",
+      email.subject ? "Тема письма: " + email.subject : "",
+    ].filter(Boolean);
+
+    const lead = {
+      tenant_id: tenant.id,
+      name: x.name || x.portal + "-Anfrage",
+      phone: x.phone || null,
+      service: x.service || null,
+      from_addr: x.from_addr || null,
+      to_addr: x.to_addr || null,
+      job_date: x.job_date || null,
+      job_time: x.job_time || null,
+      price: x.price || null,
+      status: "new",
+      source: "📧 Почта · " + x.portal,
+      source_url: x.portal_url || null,
+      note: noteLines.join("\n"),
+      email_message_id: email.messageId || null,
+      email_from: email.from || null,
+      email_subject: email.subject || null,
+      reply_draft_de: fill(x.reply_de) || null,
+      reply_draft_ru: fill(x.reply_ru) || null,
+      recommended_price: rec.text,
+      email_status: "new",
+    };
+    const res = await sbFetch("leads", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(lead),
+    });
+    if (!res.ok) {
+      console.error("email-lead insert failed", res.status);
+      return { statusCode: 502, headers, body: JSON.stringify({ error: "insert_failed" }) };
+    }
+    const rows = await res.json().catch(() => []);
+    const saved = Array.isArray(rows) && rows[0] ? rows[0] : lead;
+    await sendPush(tenant.id, saved, rec.text).catch(() => {});
+    return {
+      statusCode: 200, headers,
+      body: JSON.stringify({ ok: true, lead_id: saved.id || null, recommended_price: rec.text }),
+    };
+  } catch (e) {
+    console.error("email-lead error", e && e.message);
+    return { statusCode: 500, headers, body: JSON.stringify({ error: "server" }) };
+  }
+};
+
+// Для локальных тестов чистой логики.
+exports._normalizeEmail = normalizeEmail;
+exports._cleanResult = cleanResult;
+exports._recommendPrice = recommendPrice;
