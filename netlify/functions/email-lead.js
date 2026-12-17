@@ -159,7 +159,12 @@ function cleanResult(v) {
     service: de(v.service, 120),
     from_addr: s(v.from_addr, 250),
     to_addr: s(v.to_addr, 250),
-    job_date: /^\d{4}-\d{2}-\d{2}$/.test(s(v.job_date, 10)) ? s(v.job_date, 10) : "",
+    job_date: (() => {
+      const d = s(v.job_date, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return "";
+      const dt = new Date(d + "T00:00:00Z");
+      return !isNaN(dt) && dt.toISOString().slice(0, 10) === d ? d : "";
+    })(),
     job_time: /^\d{1,2}:\d{2}$/.test(s(v.job_time, 5)) ? s(v.job_time, 5) : "",
     price: s(v.price, 120),
     portal: s(v.portal, 80) || "E-Mail",
@@ -370,14 +375,44 @@ exports.handler = async (event) => {
       recommended_price: rec.text,
       email_status: "new",
     };
-    const res = await sbFetch("leads", {
+    // Поэтапная вставка, как в booking.js: если миграция email-колонок
+    // в живой базе применена не целиком, лид не теряем, а пишем без
+    // отсутствующих колонок (шаблоны и цена дублируются в note).
+    const insertLead = (payload) => sbFetch("leads", {
       method: "POST",
       headers: { Prefer: "return=representation" },
-      body: JSON.stringify(lead),
+      body: JSON.stringify(payload),
     });
+    let res = await insertLead(lead);
     if (!res.ok) {
-      console.error("email-lead insert failed", res.status);
-      return { statusCode: 502, headers, body: JSON.stringify({ error: "insert_failed" }) };
+      const errText = await res.text().catch(() => "");
+      console.error("email-lead insert failed", res.status, errText.slice(0, 300));
+      if (/email_message_id|email_from|email_subject|email_status/.test(errText)) {
+        const { email_message_id, email_from, email_subject, email_status, ...rest } = lead;
+        res = await insertLead(rest);
+      }
+      if (!res.ok) {
+        const errText2 = await res.text().catch(() => "");
+        console.error("email-lead insert retry failed", res.status, errText2.slice(0, 300));
+        if (/reply_draft|recommended_price|source_url/.test(errText2)) {
+          const basic = {
+            tenant_id: lead.tenant_id, name: lead.name, phone: lead.phone,
+            service: lead.service, from_addr: lead.from_addr, to_addr: lead.to_addr,
+            job_date: lead.job_date, job_time: lead.job_time, price: lead.price,
+            status: lead.status, source: lead.source,
+            note: [lead.note,
+              lead.reply_draft_de ? "Шаблон ответа (DE):\n" + lead.reply_draft_de : "",
+              lead.reply_draft_ru ? "Перевод шаблона (RU):\n" + lead.reply_draft_ru : "",
+            ].filter(Boolean).join("\n\n"),
+          };
+          res = await insertLead(basic);
+        }
+      }
+      if (!res.ok) {
+        const errText3 = await res.text().catch(() => "");
+        console.error("email-lead insert final failed", res.status, errText3.slice(0, 300));
+        return { statusCode: 502, headers, body: JSON.stringify({ error: "insert_failed" }) };
+      }
     }
     const rows = await res.json().catch(() => []);
     const saved = Array.isArray(rows) && rows[0] ? rows[0] : lead;
