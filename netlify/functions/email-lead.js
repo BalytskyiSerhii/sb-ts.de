@@ -317,7 +317,7 @@ exports.handler = async (event) => {
     const tenant = Array.isArray(tRows) && tRows[0] && tRows[0].active !== false ? tRows[0] : null;
     if (!tenant) return { statusCode: 404, headers, body: JSON.stringify({ error: "tenant_not_found" }) };
     const settings = tenant.settings || {};
-    if ((settings.email_leads || {}).enabled === false) {
+    if (!manual && (settings.email_leads || {}).enabled === false) { // ручная вставка работает и при выключенном автопарсинге
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true, ignored: "disabled" }) };
     }
 
