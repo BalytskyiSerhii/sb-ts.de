@@ -383,36 +383,53 @@ exports.handler = async (event) => {
       headers: { Prefer: "return=representation" },
       body: JSON.stringify(payload),
     });
-    let res = await insertLead(lead);
-    if (!res.ok) {
+    // 2026-12-17: в живой базе не хватило reply_draft_de/ru и
+    // recommended_price (email_* добавили раньше), а старый fallback
+    // читал тело ответа повторно: вторая проверка видела пустую строку
+    // и базовая вставка никогда не выполнялась -> insert_failed.
+    // Теперь ошибку читаем один раз на попытку и по ней срезаем все
+    // отсутствующие опциональные колонки, затем финальный basic.
+    const OPTIONAL = ["email_message_id", "email_from", "email_subject",
+      "email_status", "reply_draft_de", "reply_draft_ru",
+      "recommended_price", "source_url"];
+    let payload = { ...lead };
+    let res = await insertLead(payload);
+    for (let attempt = 0; attempt < 3 && !res.ok; attempt++) {
       const errText = await res.text().catch(() => "");
       console.error("email-lead insert failed", res.status, errText.slice(0, 300));
-      if (/email_message_id|email_from|email_subject|email_status/.test(errText)) {
-        const { email_message_id, email_from, email_subject, email_status, ...rest } = lead;
-        res = await insertLead(rest);
-      }
-      if (!res.ok) {
-        const errText2 = await res.text().catch(() => "");
-        console.error("email-lead insert retry failed", res.status, errText2.slice(0, 300));
-        if (/reply_draft|recommended_price|source_url/.test(errText2)) {
-          const basic = {
-            tenant_id: lead.tenant_id, name: lead.name, phone: lead.phone,
-            service: lead.service, from_addr: lead.from_addr, to_addr: lead.to_addr,
-            job_date: lead.job_date, job_time: lead.job_time, price: lead.price,
-            status: lead.status, source: lead.source,
-            note: [lead.note,
-              lead.reply_draft_de ? "Шаблон ответа (DE):\n" + lead.reply_draft_de : "",
-              lead.reply_draft_ru ? "Перевод шаблона (RU):\n" + lead.reply_draft_ru : "",
-            ].filter(Boolean).join("\n\n"),
-          };
-          res = await insertLead(basic);
+      const missing = OPTIONAL.filter((c) => c in payload && errText.includes(c));
+      if (missing.length) {
+        payload = { ...payload };
+        for (const c of missing) delete payload[c];
+        // Шаблоны не теряем: если колонок нет, дублируем в note.
+        if ((missing.includes("reply_draft_de") || missing.includes("reply_draft_ru")) &&
+            !payload.note.includes("Шаблон ответа (DE):")) {
+          payload.note = [payload.note,
+            lead.reply_draft_de ? "Шаблон ответа (DE):\n" + lead.reply_draft_de : "",
+            lead.reply_draft_ru ? "Перевод шаблона (RU):\n" + lead.reply_draft_ru : "",
+          ].filter(Boolean).join("\n\n");
         }
+        res = await insertLead(payload);
+        continue;
       }
-      if (!res.ok) {
-        const errText3 = await res.text().catch(() => "");
-        console.error("email-lead insert final failed", res.status, errText3.slice(0, 300));
-        return { statusCode: 502, headers, body: JSON.stringify({ error: "insert_failed" }) };
-      }
+      if (attempt === 2) break;
+      // Неизвестная ошибка: последняя попытка только базовыми колонками.
+      payload = {
+        tenant_id: lead.tenant_id, name: lead.name, phone: lead.phone,
+        service: lead.service, from_addr: lead.from_addr, to_addr: lead.to_addr,
+        job_date: lead.job_date, job_time: lead.job_time, price: lead.price,
+        status: lead.status, source: lead.source,
+        note: [lead.note,
+          lead.reply_draft_de ? "Шаблон ответа (DE):\n" + lead.reply_draft_de : "",
+          lead.reply_draft_ru ? "Перевод шаблона (RU):\n" + lead.reply_draft_ru : "",
+        ].filter(Boolean).join("\n\n"),
+      };
+      res = await insertLead(payload);
+    }
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      console.error("email-lead insert final failed", res.status, errText.slice(0, 300));
+      return { statusCode: 502, headers, body: JSON.stringify({ error: "insert_failed" }) };
     }
     const rows = await res.json().catch(() => []);
     const saved = Array.isArray(rows) && rows[0] ? rows[0] : lead;
