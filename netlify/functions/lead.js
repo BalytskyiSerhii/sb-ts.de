@@ -2,6 +2,7 @@
 // sends web-push notifications (email duplicates of leads are OFF by default,
 // decision 2026-12-16). Runs as a Netlify Function on sb-ts.de.
 const webpush = require("web-push");
+const crypto = require("crypto");
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -70,15 +71,16 @@ async function alreadyRecent(tenantId, phone) {
   return Array.isArray(rows) && rows.length > 0;
 }
 
+function escHtml(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function sendEmail(lead, toEmails) {
   if (!EMAIL_LEAD_NOTIFICATIONS || !RESEND_KEY) return; // см. флаг выше
   const subject = `Новый лид: ${lead.service || "Заявка"}${lead.price ? " · " + lead.price : ""}`;
   const lines = [
-    `<b>Услуга:</b> ${lead.service || "—"}`,
-    lead.from_addr ? `<b>Маршрут:</b> ${lead.from_addr}${lead.to_addr ? " → " + lead.to_addr : ""}` : "",
-    lead.price ? `<b>Оценка:</b> ${lead.price}` : "",
-    lead.phone ? `<b>Телефон:</b> ${lead.phone}` : "",
-    lead.note ? `<b>Детали:</b> ${lead.note}` : "",
+    `<b>Услуга:</b> ${escHtml(lead.service || "—")}`,
+    lead.from_addr ? `<b>Маршрут:</b> ${escHtml(lead.from_addr)}${lead.to_addr ? " → " + escHtml(lead.to_addr) : ""}` : "",
+    lead.price ? `<b>Оценка:</b> ${escHtml(lead.price)}` : "",
+    lead.phone ? `<b>Телефон:</b> ${escHtml(lead.phone)}` : "",
+    lead.note ? `<b>Детали:</b> ${escHtml(lead.note)}` : "",
     `<br><a href="https://app.sb-ts.de">Открыть S&B Tracker</a>`,
   ].filter(Boolean);
   await fetch("https://api.resend.com/emails", {
@@ -95,7 +97,7 @@ async function sendEmail(lead, toEmails) {
 
 async function sendPush(tenantId, lead) {
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) return;
-  const res = await sbFetch(`push_subscriptions?tenant_id=eq.${tenantId}&select=*`);
+  const res = await sbFetch(`push_subscriptions?tenant_id=eq.${tenantId}&helper_id=is.null&select=*`);
   const subs = await res.json().catch(() => []);
   if (!Array.isArray(subs)) return;
   const payload = JSON.stringify({
@@ -117,6 +119,47 @@ async function sendPush(tenantId, lead) {
   }
 }
 
+
+// Push владельцу о запросе Lohnabrechnung из кабинета помощника.
+// Авторизация — токен кабинета: проверяем SHA-256 хэш, срок и сам запрос
+// в базе, иначе любой мог спамить push владельцу.
+async function handleHelperPayslipNotify(body, headers) {
+  const helperToken = String(body.helper_token || "").trim();
+  const requestId = String(body.request_id || "").trim();
+  if (helperToken.length < 32 || helperToken.length > 512 ||
+      !/^[0-9a-f-]{36}$/i.test(requestId)) {
+    return { statusCode: 401, headers, body: "{}" };
+  }
+  const hash = crypto.createHash("sha256").update(helperToken, "utf8").digest("hex");
+  const nowIso = new Date().toISOString();
+  const tokRes = await sbFetch(
+    `helper_access_tokens?token_hash=eq.${hash}&revoked_at=is.null` +
+    `&expires_at=gt.${encodeURIComponent(nowIso)}&select=tenant_id,helper_id&limit=1`);
+  const tokRows = await tokRes.json().catch(() => []);
+  const access = Array.isArray(tokRows) ? tokRows[0] : null;
+  if (!access) return { statusCode: 401, headers, body: "{}" };
+  const reqRes = await sbFetch(
+    `helper_payslip_requests?id=eq.${encodeURIComponent(requestId)}` +
+    `&tenant_id=eq.${encodeURIComponent(access.tenant_id)}` +
+    `&helper_id=eq.${encodeURIComponent(access.helper_id)}` +
+    `&status=eq.pending&select=id,period_month,note,requested_at&limit=1`);
+  const reqRows = await reqRes.json().catch(() => []);
+  const req = Array.isArray(reqRows) ? reqRows[0] : null;
+  if (!req) return { statusCode: 404, headers, body: "{}" };
+  const helperRes = await sbFetch(
+    `helpers?id=eq.${encodeURIComponent(access.helper_id)}` +
+    `&tenant_id=eq.${encodeURIComponent(access.tenant_id)}&select=name&limit=1`);
+  const helperRows = await helperRes.json().catch(() => []);
+  const helperName = (Array.isArray(helperRows) && helperRows[0] && helperRows[0].name) || "Помощник";
+  const period = String(req.period_month || "").slice(0, 7);
+  await sendPush(access.tenant_id, {
+    service: "Запрос выписки по зарплате",
+    from_addr: `${helperName} · Lohnabrechnung за ${period}`,
+    price: null,
+  });
+  return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
+}
+
 exports.handler = async (event) => {
   const headers = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
   if (event.httpMethod === "OPTIONS") return { statusCode: 204, headers, body: "" };
@@ -127,9 +170,16 @@ exports.handler = async (event) => {
   } catch {
     return { statusCode: 400, headers, body: "{}" };
   }
-  const kind = body.kind === "chat" ? "chat" : body.kind === "callback" ? "callback" : body.kind === "form" ? "form" : body.kind === "notify" ? "notify" : "calculator";
+  const kind = body.kind === "chat" ? "chat" : body.kind === "callback" ? "callback" : body.kind === "form" ? "form" : body.kind === "notify" ? "notify" : body.kind === "helper_payslip_notify" ? "helper_payslip_notify" : "calculator";
   const tenantSlug = typeof body.tenant_slug === "string" ? body.tenant_slug.trim().toLowerCase().slice(0, 60) : "";
   const summary = String(body.summary || "").slice(0, 600);
+  if (kind === "helper_payslip_notify") {
+    try { return await handleHelperPayslipNotify(body, headers); }
+    catch (e) {
+      console.error("helper payslip notify error", e && e.message);
+      return { statusCode: 500, headers, body: "{}" };
+    }
+  }
   if (!summary) return { statusCode: 400, headers, body: "{}" };
 
   try {
@@ -137,6 +187,24 @@ exports.handler = async (event) => {
     const tenantId = tenant ? tenant.id : null;
     if (!tenantId) { console.error("tenant not found"); return { statusCode: 500, headers, body: "{}" }; }
     if (kind === "notify") {
+      // Push-уведомление партнёру — только для вошедшего пользователя трекера,
+      // иначе любой мог спамить push любому тенанту по slug.
+      const token = typeof body.access_token === "string" ? body.access_token : "";
+      let authed = false;
+      if (token) {
+        try {
+          const ur = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+            headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${token}` },
+          });
+          const user = ur.ok ? await ur.json().catch(() => null) : null;
+          if (user && user.id) {
+            const pr = await sbFetch(`profiles?id=eq.${encodeURIComponent(user.id)}&active=eq.true&select=id`);
+            const rows = await pr.json().catch(() => []);
+            authed = Array.isArray(rows) && rows.length > 0;
+          }
+        } catch (e) {}
+      }
+      if (!authed) return { statusCode: 401, headers, body: "{}" };
       const nLead = { service: String(body.service || "Переданный лид").slice(0, 80), from_addr: body.from_addr ? String(body.from_addr).slice(0, 120) : null, to_addr: body.to_addr ? String(body.to_addr).slice(0, 120) : null, price: body.price ? String(body.price).slice(0, 80) : null, phone: cleanPhone(body.phone), note: summary };
       await Promise.allSettled([sendPush(tenantId, nLead), ...(EMAIL_LEAD_NOTIFICATIONS ? [sendEmail(nLead, await getNotifyEmails(tenantId))] : [])]);
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };

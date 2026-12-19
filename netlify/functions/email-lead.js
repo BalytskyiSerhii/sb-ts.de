@@ -121,7 +121,10 @@ Extrahiere NUR, was wirklich in der E-Mail steht. Erfinde nichts.
 Preis/Budget nur übernehmen, wenn der Kunde ihn nennt; niemals schätzen.
 Datum YYYY-MM-DD, Uhrzeit HH:MM, Telefon international mit +49.
 service, floors und furniture immer auf Deutsch (keine kyrillischen Zeichen),
-auch wenn die E-Mail Russisch/Ukrainisch/Englisch ist.
+auch wenn die E-Mail Russisch/Ukrainisch/Englisch ist. Zusätzlich
+floors_ru und furniture_ru vollständig auf Russisch: jede Position und
+Anzahl übernehmen, keine deutschen Möbelbezeichnungen stehen lassen;
+nur Marken, Modelle, Eigennamen und Adressen unverändert lassen.
 portal: erkennbares Portal, z. B. "MyHammer", "CHECK24 Profis",
 "Kleinanzeigen", sonst "E-Mail". portal_url: direkter Link zur Anfrage im
 Portal, wenn in der E-Mail vorhanden, sonst leer.
@@ -135,9 +138,10 @@ genaue Adressen/Etagen, falls Angaben fehlen, Unterschrift mit Firmenname
 Transportgüter, keine Pianotransporte, keine Lagerung anbieten.
 reply_ru: russische Übersetzung von reply_de für den Inhaber, Platzhalter
 {{PREIS}}, {{FIRMA}}, {{TELEFON}} unverändert lassen.
-note: kurze interne Zusammenfassung auf Russisch.
+note: interne Zusammenfassung vollständig auf Russisch; Möbel, Etagen
+und Umfang darin nur auf Russisch, Marken/Modelle/Adressen dürfen bleiben.
 Antworte NUR mit JSON, ohne Markdown:
-{"is_lead":true,"confidence":0,"name":"","phone":"","email":"","service":"","from_addr":"","to_addr":"","job_date":"","job_time":"","price":"","portal":"","portal_url":"","floors":"","furniture":"","volume_m3":0,"rooms":0,"distance_km":0,"language":"","reply_de":"","reply_ru":"","note":""}`;
+{"is_lead":true,"confidence":0,"name":"","phone":"","email":"","service":"","from_addr":"","to_addr":"","job_date":"","job_time":"","price":"","portal":"","portal_url":"","floors":"","floors_ru":"","furniture":"","furniture_ru":"","volume_m3":0,"rooms":0,"distance_km":0,"language":"","reply_de":"","reply_ru":"","note":""}`;
 
 function cleanResult(v) {
   const s = (x, n) => String(x ?? "").trim().slice(0, n);
@@ -170,7 +174,9 @@ function cleanResult(v) {
     portal: s(v.portal, 80) || "E-Mail",
     portal_url: /^https:\/\//i.test(url) ? url : "",
     floors: de(v.floors, 200),
+    floors_ru: s(v.floors_ru, 200),
     furniture: de(v.furniture, 800),
+    furniture_ru: s(v.furniture_ru, 1000),
     volume_m3: num(v.volume_m3, 200),
     rooms: num(v.rooms, 20),
     distance_km: num(v.distance_km, 3000),
@@ -227,7 +233,7 @@ async function classify(email) {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM }] },
         contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.1, maxOutputTokens: 2000 },
+        generationConfig: { temperature: 0.1, maxOutputTokens: 2600 },
       }),
     }
   );
@@ -261,7 +267,7 @@ async function findDuplicate(tenantId, email, x) {
 
 async function sendPush(tenantId, lead, priceText) {
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) return;
-  const res = await sbFetch(`push_subscriptions?tenant_id=eq.${tenantId}&select=*`);
+  const res = await sbFetch(`push_subscriptions?tenant_id=eq.${tenantId}&helper_id=is.null&select=*`);
   const subs = await res.json().catch(() => []);
   if (!Array.isArray(subs)) return;
   const payload = JSON.stringify({
@@ -342,8 +348,8 @@ exports.handler = async (event) => {
     const noteLines = [
       x.note,
       x.email ? "Email: " + x.email : "",
-      x.floors ? "Этажи/лифт: " + x.floors : "",
-      x.furniture ? "Мебель/объём: " + x.furniture : "",
+      (x.floors_ru || x.floors) ? "Этажи/лифт: " + (x.floors_ru || x.floors) : "",
+      (x.furniture_ru || x.furniture) ? "Мебель/объём: " + (x.furniture_ru || x.furniture) : "",
       x.volume_m3 ? "Объём: ~" + x.volume_m3 + " м³" : "",
       x.rooms ? "Комнат: " + x.rooms : "",
       x.distance_km ? "Расстояние: " + x.distance_km + " км" : "",

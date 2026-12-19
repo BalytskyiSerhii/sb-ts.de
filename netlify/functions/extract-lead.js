@@ -14,7 +14,7 @@ const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
 const MAX_TEXT = 20000;
 const MAX_FILE_B64 = 6_500_000; // один файл, обратная совместимость
-const MAX_FILES = 8;
+const MAX_FILES = 10;
 const MAX_TOTAL_B64 = 5_800_000; // суммарно все файлы; тело Netlify Function ~6 МБ
 const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"];
 
@@ -79,17 +79,33 @@ Preis: NUR übernehmen, wenn der Kunde selbst einen Preis oder ein Budget nennt.
 Datum als YYYY-MM-DD, wenn erkennbar (heutiges Datum steht in der Anfrage-Nachricht); sonst leer. Uhrzeit als HH:MM oder leer.
 Telefon im internationalen Format mit +49, wenn erkennbar.
 service: kurze deutsche Bezeichnung, immer auf Deutsch übersetzen, z. B. "Umzug", "Möbeltaxi", "Entrümpelung", "Möbelmontage", "Küchenmontage", "Hausmeisterservice", "Kurierdienst", "Webdesign / Website".
-source: erkennbarer Kanal, z. B. "WhatsApp", "Kleinanzeigen", "E-Mail", sonst "🤖 ИИ-приём".
+source: NUR einer dieser Kanäle: "WhatsApp", "Kleinanzeigen", "MyHammer", "Facebook Gruppe", "E-Mail", sonst "🤖 ИИ-приём". NIEMALS eine E-Mail-Adresse, Telefonnummer oder einen Namen als source eintragen.
 furniture: Möbel und Umfang ausschließlich auf Deutsch, auch wenn die
 Anfrage Russisch, Ukrainisch oder Englisch ist, z. B. "диван и шкаф" ->
 "Sofa und Kleiderschrank". Diese Angabe kann in deutsche Dokumente
 übernommen werden, daher keine kyrillischen Zeichen.
 floors: Etage/Aufzug auf Deutsch, z. B. "3. Stock, kein Aufzug".
-note: kurze interne Zusammenfassung auf Russisch mit allen wichtigen
-Details, die in kein anderes Feld passen. Die Notiz ist nur intern und
-wird nicht in Kundendokumente übernommen.
+floors_ru: dieselbe Angabe vollständig auf Russisch, z. B.
+"3-й этаж, без лифта". furniture_ru: Möbel und Umfang vollständig auf
+Russisch übersetzen, jede Position und Anzahl übernehmen; nur Marken,
+Modelle, Eigennamen und Adressen unverändert lassen. Keine deutschen
+Möbelbezeichnungen in furniture_ru stehen lassen.
+note: interne Zusammenfassung vollständig auf Russisch mit allen wichtigen
+Details, die in kein anderes Feld passen. Auch Möbel, Etagen und Umfang
+in note nur auf Russisch; Marken/Modelle/Adressen dürfen bleiben.
 Antworte NUR mit JSON, ohne Markdown:
-{"name":"","phone":"","email":"","service":"","from_addr":"","to_addr":"","job_date":"","job_time":"","price":"","source":"","floors":"","furniture":"","language":"","note":""}`;
+{"name":"","phone":"","email":"","service":"","from_addr":"","to_addr":"","job_date":"","job_time":"","price":"","source":"","floors":"","floors_ru":"","furniture":"","furniture_ru":"","language":"","note":""}`;
+
+
+function normalizeSource(raw) {
+  const s = String(raw || "").trim(), low = s.toLowerCase();
+  if (low.includes("myhammer")) return "MyHammer";
+  if (low.includes("whatsapp")) return "WhatsApp";
+  if (low.includes("kleinanzeigen")) return "Kleinanzeigen";
+  if (low.includes("facebook")) return "Facebook Gruppe";
+  if (low.includes("e-mail") || low.includes("email") || s.includes("@")) return "E-Mail";
+  return "🤖 ИИ-приём";
+}
 
 function cleanLead(v) {
   const s = (x, n) => String(x ?? "").trim().slice(0, n);
@@ -109,9 +125,11 @@ function cleanLead(v) {
     job_date: date,
     job_time: time,
     price: s(v.price, 120),
-    source: s(v.source, 80) || "🤖 ИИ-приём",
+    source: normalizeSource(v.source),
     floors: de(v.floors, 200),
+    floors_ru: s(v.floors_ru, 200),
     furniture: de(v.furniture, 600),
+    furniture_ru: s(v.furniture_ru, 800),
     language: s(v.language, 40),
     note: s(v.note, 1500),
   };
@@ -131,7 +149,7 @@ async function extract(text, files) {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM }] },
         contents: [{ role: "user", parts }],
-        generationConfig: { temperature: 0.1, maxOutputTokens: 1200 },
+        generationConfig: { temperature: 0.1, maxOutputTokens: 1800 },
       }),
     }
   );
@@ -161,7 +179,7 @@ exports.handler = async (event) => {
 
   const slug = String(body.tenant_slug || "").trim().toLowerCase().slice(0, 60);
   const text = String(body.text || "").trim().slice(0, MAX_TEXT);
-  // Несколько фото/скриншотов сразу (до 8); старый одиночный file тоже принимаем.
+  // Несколько фото/скриншотов сразу (до 10); старый одиночный file тоже принимаем.
   const rawFiles = Array.isArray(body.files) && body.files.length
     ? body.files
     : (body.file && body.file.data ? [body.file] : []);
