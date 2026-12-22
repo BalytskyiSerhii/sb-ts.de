@@ -2,13 +2,17 @@
 // Работает как Netlify Function на sb-ts.de (там GEMINI_API_KEY, Supabase
 // и VAPID), деплоится в netlify/functions/email-lead.js.
 //
-// Два входа:
-// 1) Вебхук пересылки почты: сервис входящей почты (Resend Inbound,
-//    Cloudflare Email Routing + Worker или любой форвардер) шлёт письмо
-//    JSON-ом на адрес тенанта leads+<slug>@sb-ts.de. Запрос обязан нести
-//    заголовок X-Email-Secret = env EMAIL_WEBHOOK_SECRET (>= 24 символа),
-//    иначе 401. Тенант определяется по адресу получателя или tenant_slug.
-// 2) Ручная вставка письма из трекера: access_token вошедшего пользователя
+// Три входа:
+// 1) Resend Inbound (2026-12-22): webhook email.received несёт только
+//    метаданные, тело забираем через Receiving API по data.email_id.
+//    Подпись Svix (svix-id/timestamp/signature) проверяем по сырому телу
+//    секретом env RESEND_WEBHOOK_SECRET (whsec_...), тело — с
+//    env RESEND_API_KEY. Адрес тенанта leads+<slug>@<id>.resend.app.
+// 2) Вебхук пересылки почты: любой форвардер шлёт письмо JSON-ом.
+//    Запрос обязан нести заголовок X-Email-Secret =
+//    env EMAIL_WEBHOOK_SECRET (>= 24 символа), иначе 401. Тенант
+//    определяется по адресу получателя или tenant_slug.
+// 3) Ручная вставка письма из трекера: access_token вошедшего пользователя
 //    и проверка принадлежности тенанту, как у extract-lead.
 //
 // Gemini классифицирует письмо (заявка / не заявка) и извлекает поля.
@@ -17,6 +21,7 @@
 // рекомендованной ценой калькулятора (считает код по ставкам тенанта,
 // не модель), немецким шаблоном ответа и русским переводом, push-ом.
 // Дедуп: message-id, ссылка портала, телефон за 7 дней.
+const crypto = require("crypto");
 const webpush = require("web-push");
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -52,6 +57,52 @@ function secretOk(event) {
   let diff = 0;
   for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ got.charCodeAt(i);
   return diff === 0;
+}
+
+// Подпись Resend/Svix: HMAC-SHA256 от "<svix-id>.<svix-timestamp>.<raw body>",
+// секрет whsec_<base64>, заголовок svix-signature вида "v1,<base64> [v1,...]".
+// Допуск по времени 5 минут против replay.
+function resendSignatureOk(event, rawBody) {
+  const secret = process.env.RESEND_WEBHOOK_SECRET || "";
+  const h = event.headers || {};
+  const id = String(h["svix-id"] || "");
+  const ts = String(h["svix-timestamp"] || "");
+  const sigHeader = String(h["svix-signature"] || "");
+  if (!secret.startsWith("whsec_") || !id || !ts || !sigHeader) return false;
+  const tsNum = Number(ts);
+  if (!Number.isFinite(tsNum) || Math.abs(Date.now() / 1000 - tsNum) > 300) return false;
+  let key;
+  try { key = Buffer.from(secret.slice("whsec_".length), "base64"); } catch { return false; }
+  if (!key.length) return false;
+  const expected = crypto.createHmac("sha256", key)
+    .update(`${id}.${ts}.${rawBody}`).digest();
+  for (const part of sigHeader.split(" ")) {
+    const [version, sig] = part.split(",");
+    if (version !== "v1" || !sig) continue;
+    let got;
+    try { got = Buffer.from(sig, "base64"); } catch { continue; }
+    if (got.length === expected.length && crypto.timingSafeEqual(got, expected)) return true;
+  }
+  return false;
+}
+
+// Тело письма Resend в webhook не кладёт — забираем по email_id.
+async function fetchResendEmail(emailId) {
+  const apiKey = process.env.RESEND_API_KEY || "";
+  if (!apiKey || !emailId) return null;
+  const res = await fetch(
+    `https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`,
+    { headers: { Authorization: `Bearer ${apiKey}` } }
+  );
+  if (!res.ok) {
+    console.error("resend receiving fetch failed", res.status);
+    return null;
+  }
+  const data = await res.json().catch(() => null);
+  if (!data || typeof data !== "object") return null;
+  // REST отдаёт объект напрямую, SDK оборачивает в { data }.
+  return (data.data && typeof data.data === "object" && (data.data.text || data.data.html))
+    ? data.data : data;
 }
 
 async function verifyTenantUser(accessToken, slug) {
@@ -96,11 +147,17 @@ function normalizeEmail(body) {
       .replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, MAX_TEXT);
   }
   const to = addr(d.to || d.recipient || d.envelope_to || body.to);
+  // Slug ищем по всем получателям: leads+<slug>@... может быть не первым.
+  const allTo = [d.to, d.received_for, d.recipient, d.envelope_to, body.to]
+    .flatMap((x) => (Array.isArray(x) ? x : [x]))
+    .map((x) => addr(x)).filter(Boolean).join(" ").toLowerCase();
   let slug = s(body.tenant_slug || d.tenant_slug || "", 60).toLowerCase();
   if (!slug) {
-    const m = to.toLowerCase().match(/leads\+([a-z0-9-]+)@/);
+    const m = allTo.match(/leads\+([a-z0-9-]+)@/);
     if (m) slug = m[1];
   }
+  // Resend-адрес Сергея без +slug в получателях — его тенант.
+  if (!slug && allTo.includes("@ioirkiitol.resend.app")) slug = "sb-transport";
   return {
     slug,
     messageId: s(d.message_id || d.messageId || d.id || body.message_id || "", 250),
@@ -128,8 +185,10 @@ nur Marken, Modelle, Eigennamen und Adressen unverändert lassen.
 portal: erkennbares Portal, z. B. "MyHammer", "CHECK24 Profis",
 "Kleinanzeigen", sonst "E-Mail". portal_url: direkter Link zur Anfrage im
 Portal, wenn in der E-Mail vorhanden, sonst leer.
-volume_m3 und rooms: nur Zahlen, wenn erkennbar oder aus der Möbelliste
-sicher ableitbar, sonst 0. distance_km nur, wenn genannt, sonst 0.
+volume_m3, rooms und area_m2: Wohnfläche in m² IMMER als area_m2 übernehmen
+(z. B. "Wohnbereiche in m²: 90" oder "90 m²" -> area_m2=90), auch wenn
+volume_m3 unbekannt ist. Kartons zählen: 30 Kartons sind viel Volumen.
+volume_m3 aus Möbelliste + Kartons schätzen, sonst 0. distance_km nur, wenn genannt, sonst 0.
 reply_de: höflicher deutscher Antwortentwurf an den Kunden für das Portal
 oder WhatsApp: Dank, kurze Bestätigung der Eckdaten, Preisspanne NUR als
 Platzhalter {{PREIS}} (den Preis setzt das System), Bitte um Fotos und
@@ -140,8 +199,12 @@ reply_ru: russische Übersetzung von reply_de für den Inhaber, Platzhalter
 {{PREIS}}, {{FIRMA}}, {{TELEFON}} unverändert lassen.
 note: interne Zusammenfassung vollständig auf Russisch; Möbel, Etagen
 und Umfang darin nur auf Russisch, Marken/Modelle/Adressen dürfen bleiben.
+confidence: GANZE ZAHL von 0 bis 100 (Prozent), NICHT 0-1 und NICHT 0-10.
+Klare Kundenanfrage mit Telefon/Route/Datum: 90-100. Wahrscheinliche
+Anfrage mit fehlenden Angaben: 60-89. Unklar: 40-59. Keine Anfrage
+(Rechnung, Werbung, Newsletter, Systemmail): 0-20 und is_lead=false.
 Antworte NUR mit JSON, ohne Markdown:
-{"is_lead":true,"confidence":0,"name":"","phone":"","email":"","service":"","from_addr":"","to_addr":"","job_date":"","job_time":"","price":"","portal":"","portal_url":"","floors":"","floors_ru":"","furniture":"","furniture_ru":"","volume_m3":0,"rooms":0,"distance_km":0,"language":"","reply_de":"","reply_ru":"","note":""}`;
+{"is_lead":true,"confidence":90,"name":"","phone":"","email":"","service":"","from_addr":"","to_addr":"","job_date":"","job_time":"","price":"","portal":"","portal_url":"","floors":"","floors_ru":"","furniture":"","furniture_ru":"","volume_m3":0,"rooms":0,"area_m2":0,"distance_km":0,"language":"","reply_de":"","reply_ru":"","note":""}`;
 
 function cleanResult(v) {
   const s = (x, n) => String(x ?? "").trim().slice(0, n);
@@ -154,9 +217,18 @@ function cleanResult(v) {
     return Number.isFinite(n) && n > 0 && n <= max ? n : 0;
   };
   const url = s(v.portal_url, 500);
+  // BUG-05 (QA 2026-12-21): модель возвращала confidence 1-10 при
+  // пороге 60 — в шаблоне промпта стояло "confidence":0 и шкала не
+  // была задана, настоящие заявки отклонялись как not_a_lead.
+  // Нормализация: 0<conf<1 — это шкала 0-1, переводим в проценты.
+  // conf ровно 1 неоднозначен (1% или максимум шкалы 0-1) — не
+  // масштабируем, решает эвристика признаков в isAcceptableLead().
+  const rawConf = Number(String(v.confidence ?? "").replace(",", "."));
+  const scaledConf = rawConf > 0 && rawConf < 1 ? rawConf * 100 : rawConf;
   return {
     is_lead: v.is_lead === true,
-    confidence: Math.max(0, Math.min(100, Math.round(Number(v.confidence) || 0))),
+    confidence: Math.max(0, Math.min(100, Math.round(scaledConf || 0))),
+    confidence_raw: Number.isFinite(rawConf) ? rawConf : 0,
     name: s(v.name, 120),
     phone: s(v.phone, 40),
     email: s(v.email, 120),
@@ -179,12 +251,66 @@ function cleanResult(v) {
     furniture_ru: s(v.furniture_ru, 1000),
     volume_m3: num(v.volume_m3, 200),
     rooms: num(v.rooms, 20),
+    area_m2: num(v.area_m2, 1000),
     distance_km: num(v.distance_km, 3000),
     language: s(v.language, 40),
     reply_de: de(v.reply_de, 2500),
     reply_ru: s(v.reply_ru, 2500),
     note: s(v.note, 1500),
   };
+}
+
+// BUG-05: признаки настоящей заявки в извлечённых полях. Страховка
+// от шкалы confidence: письмо с телефоном, маршрутом и датой —
+// заявка, даже если модель поставила confidence 1-10 или is_lead=false.
+// Спам/реклама/счета такого набора полей не дают: у них нет пары
+// "контакт + маршрут/дата + услуга".
+function leadSignals(x) {
+  const has = (v) => !!(v && String(v).trim());
+  const phone = has(x.phone), from = has(x.from_addr), to = has(x.to_addr);
+  const date = has(x.job_date), service = has(x.service);
+  const scope = has(x.furniture) || has(x.floors) || x.volume_m3 > 0 ||
+    x.rooms > 0 || x.area_m2 > 0;
+  const portalUrl = has(x.portal_url);
+  let score = 0;
+  if (phone) score += 3;
+  if (from) score += 2;
+  if (to) score += 2;
+  if (date) score += 2;
+  if (service) score += 1;
+  if (scope) score += 1;
+  if (portalUrl) score += 2;
+  if (has(x.name)) score += 1;
+  if (has(x.email)) score += 1;
+  const strong =
+    (phone && (from || to) && (date || service || scope)) ||
+    (portalUrl && service && (from || to || date)) ||
+    (from && to && date && service);
+  return { score, strong, moderate: score >= 5 };
+}
+
+// Решение "создавать ли лид". manual=true — владелец сам вставил
+// письмо в «Письмо в лида», т.е. уже отфильтровал глазами: порог ниже.
+function isAcceptableLead(x, manual) {
+  const sig = leadSignals(x);
+  if (sig.strong) return { ok: true, reason: "strong_signals", score: sig.score };
+  if (!x.is_lead) return { ok: false, reason: "not_a_lead", score: sig.score };
+  if (x.confidence >= MIN_CONFIDENCE) {
+    return { ok: true, reason: "confidence", score: sig.score };
+  }
+  // Шкала 0-10 вместо 0-100 (QA: confidence 10 у настоящей заявки):
+  // 6-10 из 10 при умеренных признаках — это уверенная заявка.
+  if (x.confidence_raw >= 6 && x.confidence_raw <= 10 && sig.moderate) {
+    return { ok: true, reason: "confidence_0_10", score: sig.score };
+  }
+  // confidence ровно 1: максимум шкалы 0-1 при умеренных признаках.
+  if (x.confidence_raw === 1 && sig.moderate) {
+    return { ok: true, reason: "confidence_0_1_max", score: sig.score };
+  }
+  if (manual && x.confidence >= 40 && sig.score >= 3) {
+    return { ok: true, reason: "manual", score: sig.score };
+  }
+  return { ok: false, reason: "low_confidence", score: sig.score };
 }
 
 // Рекомендованная цена: считает код по ставкам тенанта, не модель.
@@ -197,12 +323,14 @@ function recommendPrice(x, settings) {
   const service = (x.service || "").toLowerCase();
   const isTaxi = service.includes("möbeltaxi") || service.includes("moebeltaxi");
   const isClearance = service.includes("entrümpelung") || service.includes("entruempelung");
-  const volume = x.volume_m3 || (x.rooms ? x.rooms * 8 : 0);
+  // Площадь квартиры — главный признак объёма: 90 м² ≈ 30 м³ вещей.
+  const areaVolume = x.area_m2 ? x.area_m2 * 0.33 : 0;
+  const volume = Math.max(x.volume_m3 || 0, areaVolume, x.rooms ? x.rooms * 8 : 0);
   let crew = 2;
   if (volume > 18 || x.rooms >= 3) crew = 3;
   if (volume > 32 || x.rooms >= 4) crew = 4;
   const rate = isTaxi ? rateTaxi : crew >= 3 ? rate3 : rate2;
-  let hours = volume ? Math.max(2, volume / 4.5) : x.rooms ? 2 + x.rooms * 1.5 : 3;
+  let hours = volume ? Math.max(2, volume / 3.5) : x.rooms ? 2 + x.rooms * 1.5 : 3;
   const floorsText = (x.floors || "").toLowerCase();
   const floorMatch = floorsText.match(/(\d+)\.\s*(stock|etage|og)/);
   if (floorMatch && !/aufzug|lift/.test(floorsText.replace(/kein aufzug|ohne aufzug/g, ""))) {
@@ -211,7 +339,7 @@ function recommendPrice(x, settings) {
   if (isTaxi) hours = Math.max(2, Math.min(hours, 4));
   let total = hours * rate;
   if (isClearance && volume) total += volume * 32; // Entsorgung 25-40 €/m³, середина
-  if (x.distance_km > 60) total += (x.distance_km * 2 / 70) * rate; // дорога туда-обратно
+  if (x.distance_km > 30) total += (x.distance_km * 2 / 70) * rate; // дорога туда-обратно
   const round10 = (n) => Math.max(50, Math.round(n / 10) * 10);
   const low = round10(total * 0.85);
   const high = round10(total * 1.15);
@@ -301,22 +429,44 @@ exports.handler = async (event) => {
   if (!API_KEY || !SUPABASE_URL || !SERVICE_KEY) {
     return { statusCode: 503, headers, body: JSON.stringify({ error: "not_configured" }) };
   }
+  const rawBody = event.isBase64Encoded
+    ? Buffer.from(event.body || "", "base64").toString("utf8")
+    : (event.body || "{}");
   let body;
-  try { body = JSON.parse(event.body || "{}"); }
+  try { body = JSON.parse(rawBody); }
   catch { return { statusCode: 400, headers, body: JSON.stringify({ error: "bad_json" }) }; }
 
-  const email = normalizeEmail(body);
-  if (!email.slug || !email.text) {
-    return { statusCode: 400, headers, body: JSON.stringify({ error: "bad_request" }) };
-  }
-
   try {
-    const manual = !!body.access_token;
-    const authorized = manual
-      ? await verifyTenantUser(String(body.access_token || ""), email.slug)
-      : secretOk(event);
-    if (!authorized) {
-      return { statusCode: 401, headers, body: JSON.stringify({ error: "unauthorized" }) };
+    let email;
+    let manual = false;
+    if (body.type === "email.received" && body.data && body.data.email_id) {
+      // Resend Inbound: сначала подпись по сырому телу, потом тело письма.
+      if (!resendSignatureOk(event, rawBody)) {
+        return { statusCode: 401, headers, body: JSON.stringify({ error: "unauthorized" }) };
+      }
+      const fetched = await fetchResendEmail(String(body.data.email_id));
+      if (!fetched) {
+        // 502 — Resend повторит доставку, письмо не потеряется.
+        return { statusCode: 502, headers, body: JSON.stringify({ error: "resend_fetch_failed" }) };
+      }
+      email = normalizeEmail({ data: {
+        ...body.data, ...fetched,
+        message_id: fetched.message_id || body.data.message_id,
+        to: fetched.to || body.data.to,
+        received_for: body.data.received_for,
+      } });
+    } else {
+      email = normalizeEmail(body);
+      manual = !!body.access_token;
+      const authorized = manual
+        ? await verifyTenantUser(String(body.access_token || ""), email.slug)
+        : secretOk(event);
+      if (!authorized) {
+        return { statusCode: 401, headers, body: JSON.stringify({ error: "unauthorized" }) };
+      }
+    }
+    if (!email.slug || !email.text) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: "bad_request" }) };
     }
     const tRes = await sbFetch(`tenants?slug=eq.${encodeURIComponent(email.slug)}&select=id,name,settings,active`);
     const tRows = await tRes.json().catch(() => []);
@@ -328,9 +478,10 @@ exports.handler = async (event) => {
     }
 
     const x = await classify(email);
-    if (!x.is_lead || x.confidence < MIN_CONFIDENCE) {
+    const decision = isAcceptableLead(x, manual);
+    if (!decision.ok) {
       // Не заявка: ничего не сохраняем, чужая почта в базу не попадает.
-      return { statusCode: 200, headers, body: JSON.stringify({ ok: true, ignored: "not_a_lead", confidence: x.confidence }) };
+      return { statusCode: 200, headers, body: JSON.stringify({ ok: true, ignored: "not_a_lead", confidence: x.confidence, reason: decision.reason, signals: decision.score }) };
     }
 
     const dupId = await findDuplicate(tenant.id, email, x);
@@ -454,3 +605,6 @@ exports.handler = async (event) => {
 exports._normalizeEmail = normalizeEmail;
 exports._cleanResult = cleanResult;
 exports._recommendPrice = recommendPrice;
+exports._leadSignals = leadSignals;
+exports._isAcceptableLead = isAcceptableLead;
+exports._resendSignatureOk = resendSignatureOk;

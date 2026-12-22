@@ -27,6 +27,8 @@ Preise — strenge Regeln:
 - Sammle vorher die nötigen Angaben: Leistung, Wohnungsgröße bzw. Gegenstand, Etagen ohne Aufzug und BEIDE Adressen (Abholadresse und Zieladresse, Straße + PLZ + Ort; PLZ + Ort reicht zur Not). Frage ausdrücklich nach den beiden Adressen, wenn sie fehlen — höchstens zwei Fragen pro Nachricht.
 - Wenn der Besucher beide Adressen genannt hat, übergib sie an calculate_price als from_address und to_address. Das System berechnet daraus die echte Route (km und Fahrzeit); nenne dem Besucher diese Entfernung in deiner Antwort. Erfinde selbst keine Entfernungen.
 - Will der Besucher keine Adressen nennen, akzeptiere das und rechne mit der Entfernungsstufe (distance) weiter.
+- Etagen ohne Aufzug: Frage die Etagen OHNE Aufzug an BEIDEN Adressen getrennt ab (Abholung A und Ziel B; 0 bei Erdgeschoss oder Aufzug) und übergib sie als floors_a_no_lift und floors_b_no_lift. Der Code rechnet einen Etagenzuschlag von +25 € je Etage ohne Aufzug (A + B zusammen) in jede Schätzung ein — erwähne diesen Zuschlag kurz, wenn Etagen ohne Aufzug anfallen.
+- Möbeltaxi-Tarif: 89 €/Std. gilt NUR für den einfachen Transport (laden, fahren, entladen, ohne Ab-/Aufbau). Muss Möbel ab- und wieder aufgebaut werden (z. B. Schrank, Bett, Küche) oder ist es empfindliche/hochwertige/glänzende Möbel, die sorgfältig verpackt werden muss, rechnet der Code mit 100 €/Std. und mehr Zeit. Frage deshalb bei Möbeltransporten kurz nach Ab-/Aufbau und Verpackung und übergib montage (schrank_bett/kueche) bzw. delicate=true. Schätze die Zeit dafür großzügig — sorgfältiges Arbeiten dauert länger.
 - Stelle jede Preisspanne als unverbindliche Schätzung dar. Der verbindliche Festpreis kommt nach Fotos per WhatsApp.
 - Biete keine Rabatte an und verhandle nicht. Wenn jemand handeln will: freundlich auf den Festpreis nach Fotos verweisen.
 - Bei Entfernungen über 60 km: Fernumzug anbieten, niemals ablehnen. Die Fahrzeit hin und zurück ist in der Schätzung enthalten; betone, dass der verbindliche Festpreis nach Adressen und Fotos per WhatsApp vereinbart wird.
@@ -76,7 +78,19 @@ const PRICE_TOOL = {
           },
           floors_no_lift: {
             type: "INTEGER",
-            description: "Etagen ohne Aufzug (0, wenn Aufzug vorhanden oder Erdgeschoss)",
+            description: "Etagen ohne Aufzug gesamt (Adresse A + B). Bevorzugt floors_a_no_lift und floors_b_no_lift getrennt übergeben.",
+          },
+          floors_a_no_lift: {
+            type: "INTEGER",
+            description: "Etagen ohne Aufzug an der Abholadresse A (0 bei Erdgeschoss oder Aufzug). Zuschlag +25 € je Etage.",
+          },
+          floors_b_no_lift: {
+            type: "INTEGER",
+            description: "Etagen ohne Aufzug an der Zieladresse B (0 bei Erdgeschoss oder Aufzug). Zuschlag +25 € je Etage.",
+          },
+          delicate: {
+            type: "BOOLEAN",
+            description: "true, wenn empfindliche/hochwertige/glänzende Möbel sorgfältig verpackt werden muss (Möbeltaxi dann 100 statt 89 €/Std. und mehr Zeit)",
           },
           distance: {
             type: "STRING",
@@ -153,7 +167,13 @@ async function calculatePriceWithRoute(a) {
 }
 
 function calculatePrice(a) {
-  const floors = Math.max(0, Math.min(6, parseInt(a.floors_no_lift || 0, 10) || 0));
+  const flA = Math.max(0, Math.min(6, parseInt(a.floors_a_no_lift, 10) || 0));
+  const flB = Math.max(0, Math.min(6, parseInt(a.floors_b_no_lift, 10) || 0));
+  const floors = (a.floors_a_no_lift != null || a.floors_b_no_lift != null)
+    ? flA + flB
+    : Math.max(0, Math.min(12, parseInt(a.floors_no_lift || 0, 10) || 0));
+  const floorFee = floors * 25; // +25 € je Etage ohne Aufzug, A + B (Inhaber-Regel 2026-12-22)
+  const floorNote = floors > 0 ? ` Etagenzuschlag ohne Aufzug: +${floorFee} € (25 € × ${floors} Etagen, A+B) ist enthalten.` : "";
   const dist = a.distance || "stadt";
 
   if (a.service === "moebeltaxi") {
@@ -163,15 +183,22 @@ function calculatePrice(a) {
     const travelHT = fernKmT ? Math.round((2 * fernKmT / 80) * 10) / 10 : 0;
     let lo = h[0] + floors * 0.25 + travelHT;
     let hi = h[1] + floors * 0.25 + travelHT;
-    if (a.montage === "schrank_bett") { lo += 0.75; hi += 1.25; }
-    if (a.montage === "kueche") { lo += 2.5; hi += 4; }
+    // 89 €/Std. nur einfacher Transport; mit Ab-/Aufbau oder sorgfältiger
+    // Verpackung empfindlicher Möbel: 100 €/Std. und mehr Zeit (Inhaber-Regel).
+    const care = (a.montage && a.montage !== "keine") || a.delicate === true;
+    if (a.montage === "schrank_bett") { lo += 1; hi += 1.5; }
+    if (a.montage === "kueche") { lo += 3; hi += 5; }
+    if (a.delicate === true) { lo += 0.5; hi += 1; }
+    const rateT = care ? 100 : 89;
     return {
-      service: "Möbeltaxi",
+      service: care ? "Möbeltransport mit Montage/Verpackung" : "Möbeltaxi",
       team: "2 Helfer + Transporter",
-      rate_eur_per_hour: 89,
+      rate_eur_per_hour: rateT,
       estimated_hours: [Math.round(lo * 10) / 10, Math.round(hi * 10) / 10],
-      price_range_eur: [round10(Math.max(2, lo) * 89), round10(Math.max(2, hi) * 89)],
-      note: travelHT > 0 ? "Ferntransport: Die Anfahrt hin und zurück ist in der Schätzung enthalten. Verbindlicher Festpreis nach Adressen und Fotos per WhatsApp." : "Mindestbuchung 2 Stunden. Abrechnung ab Ankunft am Objekt. Unverbindliche Schätzung, Festpreis nach Fotos per WhatsApp.",
+      floors_no_lift_total: floors,
+      floor_surcharge_eur: floorFee,
+      price_range_eur: [round10(Math.max(2, lo) * rateT) + floorFee, round10(Math.max(2, hi) * rateT) + floorFee],
+      note: (travelHT > 0 ? "Ferntransport: Die Anfahrt hin und zurück ist in der Schätzung enthalten. Verbindlicher Festpreis nach Adressen und Fotos per WhatsApp." : "Mindestbuchung 2 Stunden. Abrechnung ab Ankunft am Objekt. Unverbindliche Schätzung, Festpreis nach Fotos per WhatsApp.") + floorNote,
     };
   }
 
@@ -198,8 +225,10 @@ function calculatePrice(a) {
       trips_to_wertstoffhof: trips,
       estimated_hours: [Math.round(hours * 0.85 * 10) / 10, Math.round(hours * 1.15 * 10) / 10],
       disposal_estimate_eur: [round10(dispLo), round10(dispHi)],
-      price_range_eur: [round10(workLo + dispLo), round10(workHi + dispHi)],
-      note: "Entsorgung ist in der Schätzung enthalten. Sondermüll (Farben, Chemie) nach Absprache. Unverbindliche Schätzung, Festpreis nach Fotos per WhatsApp.",
+      floors_no_lift_total: floors,
+      floor_surcharge_eur: floorFee,
+      price_range_eur: [round10(workLo + dispLo) + floorFee, round10(workHi + dispHi) + floorFee],
+      note: "Entsorgung ist in der Schätzung enthalten. Sondermüll (Farben, Chemie) nach Absprache. Unverbindliche Schätzung, Festpreis nach Fotos per WhatsApp." + floorNote,
     };
   }
 
@@ -234,15 +263,17 @@ function calculatePrice(a) {
     team: crew + " Helfer + Transporter",
     rate_eur_per_hour: rate,
     estimated_hours: [Math.round(lo * 10) / 10, Math.round(hi * 10) / 10],
-    price_range_eur: [round10(lo * rate) + vehFee, round10(hi * rate) + vehFee],
+    floors_no_lift_total: floors,
+    floor_surcharge_eur: floorFee,
+    price_range_eur: [round10(lo * rate) + vehFee + floorFee, round10(hi * rate) + vehFee + floorFee],
     travel_hours_round_trip: travelH || undefined,
     trips: tripsU,
     vehicle: veh >= 2 ? veh + " Transporter" : veh === 1 ? "Transporter + Anhänger" : "Transporter",
     second_van_fee_eur: vehFee || undefined,
     note:
-      travelH > 0
+      (travelH > 0
         ? "Fernumzug: Die Anfahrt hin und zurück ist in der Schätzung enthalten. Verbindlicher Festpreis nach Adressen und Fotos per WhatsApp."
-        : "Abrechnung ab Ankunft am Objekt. Unverbindliche Schätzung, Festpreis nach Fotos per WhatsApp.",
+        : "Abrechnung ab Ankunft am Objekt. Unverbindliche Schätzung, Festpreis nach Fotos per WhatsApp.") + floorNote,
   };
 }
 
@@ -323,7 +354,7 @@ exports.handler = async (event) => {
       parts.push({ text: txt || "Bitte schätze anhand der Fotos das Volumen und den Preis." });
       const isLast = m === incoming[incoming.length - 1];
       if (isLast && m.role !== "assistant" && Array.isArray(m.images)) {
-        for (const img of m.images.slice(0, 8)) {
+        for (const img of m.images.slice(0, 10)) {
           if (img && typeof img.data === "string" && img.data.length < 2000000 && /^image\/(jpeg|png|webp)$/.test(img.mimeType || "")) {
             parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
           }
