@@ -3,98 +3,364 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light only">
 <title>Termin online anfragen — S&amp;B Transport &amp; Service</title>
 <meta name="description" content="Freie Termine sehen und Umzug, Möbeltaxi oder Möbelmontage online anfragen. Mo–Fr 14:00–20:00, Sa–So 08:00–20:00.">
 <meta name="robots" content="index,follow">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script defer src="https://cloud.umami.is/script.js" data-website-id="3a149b66-14e9-4b17-9705-d48fd93e6345"></script>
 <style>
+  /* Фирменный стиль sb-ts.de: Inter, slate + blue-600, зелёный WhatsApp/CTA */
   *{box-sizing:border-box}
-  body{margin:0;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#eef2f7;color:#16233a}
-  header{background:linear-gradient(135deg,#0b1f3a,#122c52);color:#fff;padding:22px 16px}
-  header .wrap,main{max-width:760px;margin:0 auto}
-  header h1{margin:0 0 6px;font-size:26px;letter-spacing:-.02em}
-  header p{margin:0;opacity:.85;line-height:1.5}
-  main{padding:16px}
-  .card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 2px 8px rgba(15,35,70,.06)}
-  .langs{display:flex;gap:8px;margin-bottom:14px}
-  .langs button,.slot{border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer;color:#475569}
-  .langs button.on,.slot.on{background:#2563eb;border-color:#2563eb;color:#fff}
-  .day{border-top:1px solid #e2e8f0;padding:12px 0}
-  .day:first-of-type{border-top:0}
-  .day b{display:block;margin-bottom:8px}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#1e293b;-webkit-font-smoothing:antialiased}
+  a{text-decoration:none}
+  .wrap{max-width:80rem;margin:0 auto;padding-left:1rem;padding-right:1rem}
+  @media(min-width:640px){.wrap{padding-left:1.5rem;padding-right:1.5rem}}
+  @media(min-width:1024px){.wrap{padding-left:2rem;padding-right:2rem}}
+  /* Header — как на главных страницах */
+  header.site{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 1px 2px rgba(15,23,42,.05);border-bottom:1px solid #e2e8f0}
+  .header-in{height:5rem;display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+  .logo{display:flex;align-items:center;flex-shrink:0}
+  .logo img{height:3.5rem;width:auto;object-fit:contain}
+  @media(min-width:640px){.logo img{height:4rem}}
+  nav.main{display:none;align-items:center;gap:1.5rem}
+  @media(min-width:768px){nav.main{display:flex}}
+  nav.main a{font-size:.875rem;font-weight:600;color:#475569;transition:color .15s;white-space:nowrap}
+  nav.main a:hover{color:#2563eb}
+  .header-actions{display:flex;align-items:center;gap:.75rem}
+  .langs{display:flex;align-items:center;background:#f1f5f9;padding:.25rem;border-radius:.5rem;border:1px solid #e2e8f0;font-size:.75rem;font-weight:700;color:#475569}
+  .langs button{border:0;background:transparent;padding:.25rem .5rem;border-radius:.25rem;font:inherit;color:inherit;cursor:pointer}
+  .langs button:hover{color:#2563eb}
+  .langs button.on{background:#fff;color:#2563eb;box-shadow:0 1px 2px rgba(15,23,42,.08)}
+  .btn-phone{display:flex;align-items:center;gap:.5rem;background:#2563eb;color:#fff;padding:.5rem .75rem;border-radius:.5rem;font-weight:500;font-size:.875rem;transition:background .15s}
+  .btn-phone:hover{background:#1d4ed8}
+  @media(min-width:640px){.btn-phone{display:none}}
+  .btn-wa{display:flex;align-items:center;gap:.5rem;background:#16a34a;color:#fff;padding:.5rem .75rem;border-radius:.5rem;font-weight:500;font-size:.875rem;transition:background .15s}
+  .btn-wa:hover{background:#15803d}
+  @media(min-width:640px){.btn-wa{padding:.5rem 1rem}}
+  .btn-wa span{display:none}
+  @media(min-width:640px){.btn-wa span{display:inline}}
+  .burger{display:block;padding:.5rem;color:#334155;background:none;border:0;cursor:pointer}
+  .burger:hover{color:#2563eb}
+  @media(min-width:768px){.burger{display:none}}
+  #mobile-menu{display:none;background:#fff;border-bottom:1px solid #e2e8f0;padding:.5rem 1rem 1rem}
+  #mobile-menu.open{display:block}
+  @media(min-width:768px){#mobile-menu{display:none!important}}
+  #mobile-menu a{display:block;padding:.5rem 0;font-size:1rem;font-weight:500;color:#334155;border-bottom:1px solid #f1f5f9}
+  #mobile-menu a:last-child{border-bottom:0}
+  #mobile-menu a:hover{color:#2563eb}
+  /* Hero — тёмная полоса с фото, как на главной */
+  .hero{position:relative;padding:2.5rem 0;border-bottom:1px solid #e2e8f0;overflow:hidden;background:#0f172a}
+  @media(min-width:1024px){.hero{padding:3rem 0}}
+  .hero-bg{position:absolute;inset:0;z-index:0}
+  .hero-bg img{width:100%;height:100%;object-fit:cover;opacity:.7}
+  @media(min-width:1024px){.hero-bg img{opacity:.5}}
+  .hero-overlay{position:absolute;inset:0;background:linear-gradient(to right,rgba(2,6,23,.7),rgba(15,23,42,.4),rgba(15,23,42,.3))}
+  .hero-in{position:relative;z-index:10;color:#fff;text-shadow:0 1px 10px rgba(2,6,23,.35)}
+  .badge-area{display:inline-flex;align-items:center;gap:.5rem;background:rgba(59,130,246,.2);color:#93c5fd;border:1px solid rgba(96,165,250,.3);padding:.375rem .875rem;border-radius:999px;font-size:.75rem;font-weight:700;margin-bottom:1.25rem;backdrop-filter:blur(12px)}
+  .hero-pills{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin-bottom:1.25rem}
+  .pill-rating{display:inline-flex;align-items:center;gap:.5rem;background:#fef9c3;color:#854d0e;border:1px solid #fde047;padding:.375rem 1rem;border-radius:999px;font-size:.875rem;font-weight:600;transition:background .15s}
+  .pill-rating:hover{background:#fef08a}
+  .pill-phone{display:inline-flex;align-items:center;gap:.5rem;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25);padding:.375rem 1rem;border-radius:999px;font-size:.875rem;font-weight:600;transition:background .15s}
+  .pill-phone:hover{background:rgba(255,255,255,.2)}
+  .hero h1{font-size:1.875rem;font-weight:900;letter-spacing:-.025em;line-height:1.15;margin:0 0 1rem}
+  @media(min-width:640px){.hero h1{font-size:3rem}}
+  .hero .sub{font-size:1rem;color:#cbd5e1;line-height:1.625;margin:0 0 1.25rem;max-width:42rem}
+  @media(min-width:640px){.hero .sub{font-size:1.125rem}}
+  .hero .hours{display:inline-flex;align-items:center;gap:.5rem;background:rgba(30,41,59,.8);border:1px solid rgba(51,65,85,.8);backdrop-filter:blur(12px);padding:.75rem 1rem;border-radius:.75rem;font-size:.875rem;font-weight:600;color:#e2e8f0}
+  /* Контент */
+  main{padding:2rem 0 3rem}
+  .layout{display:grid;grid-template-columns:1fr;gap:1.25rem;align-items:start}
+  @media(min-width:1024px){.layout{grid-template-columns:3fr 2fr}}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:1rem;box-shadow:0 1px 2px rgba(15,23,42,.05);padding:1.25rem}
+  @media(min-width:640px){.card{padding:1.5rem}}
+  .card h2{margin:0 0 .5rem;font-size:1.375rem;font-weight:800;letter-spacing:-.01em;color:#0f172a}
+  .hint{color:#64748b;font-size:.875rem;line-height:1.55}
+  /* Календарь */
+  .cal-month{margin:0 0 18px}
+  .cal-month h3{margin:0 0 10px;font-size:17px;font-weight:800;color:#0f172a;text-transform:capitalize}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .cal-wd{text-align:center;font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;padding:2px 0}
+  .cal-day{position:relative;border:1px solid #bfdbfe;background:#eff6ff;border-radius:12px;min-height:52px;padding:6px 2px 14px;font:inherit;cursor:pointer;color:#1e293b;text-align:center;transition:transform .08s,background .15s}
+  .cal-day:hover{transform:translateY(-1px)}
+  .cal-day .num{display:block;font-size:16px;font-weight:800;line-height:1.15}
+  .cal-day .cnt{display:block;font-size:10.5px;font-weight:700;color:#2563eb;margin-top:1px}
+  .cal-day.busy{background:#f1f5f9;border-color:#e2e8f0;color:#a8b3c2;cursor:not-allowed}
+  .cal-day.busy:hover{transform:none}
+  .cal-day.busy .num{text-decoration:line-through}
+  .cal-day.busy .cnt{color:#a8b3c2}
+  .cal-day.holiday{background:repeating-linear-gradient(135deg,#f1f5f9 0,#f1f5f9 6px,#e8edf3 6px,#e8edf3 12px);border-color:#e2e8f0;color:#94a3b8;cursor:not-allowed}
+  .cal-day.holiday .cnt{color:#94a3b8;font-size:9px;letter-spacing:-.02em;white-space:nowrap}
+  .cal-day.on{background:#2563eb;border-color:#2563eb;color:#fff;box-shadow:0 4px 14px rgba(37,99,235,.35)}
+  .cal-day.on .cnt{color:#dbeafe}
+  .cal-day.today{outline:2px solid #f59e0b;outline-offset:1px}
+  .cal-empty{min-height:52px}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin:4px 0 14px;font-size:13px;color:#64748b}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+  .legend .lg-free{background:#eff6ff;border:1px solid #bfdbfe}
+  .legend .lg-busy{background:#f1f5f9;border:1px solid #e2e8f0}
+  .legend .lg-holiday{background:repeating-linear-gradient(135deg,#f1f5f9 0,#f1f5f9 3px,#e2e8f0 3px,#e2e8f0 6px);border:1px solid #e2e8f0}
+  .legend .lg-on{background:#2563eb}
+  .day-panel{border-top:1px solid #e2e8f0;padding-top:14px;margin-top:2px}
+  .day-panel b{display:block;margin-bottom:10px;font-size:16px;color:#0f172a}
   .slots{display:flex;flex-wrap:wrap;gap:8px}
+  .slot{border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:11px 18px;font-size:15px;font-weight:700;cursor:pointer;color:#475569;transition:background .15s,color .15s,border-color .15s}
+  .slot:hover{border-color:#2563eb;color:#2563eb}
+  .slot.on{background:#2563eb;border-color:#2563eb;color:#fff}
   .none{color:#94a3b8;font-size:14px}
+  @media(max-width:480px){.cal-day{min-height:46px;border-radius:10px}.cal-day .num{font-size:15px}.cal-grid{gap:4px}}
+  /* Форма */
+  .selected-line{background:#eff6ff;border:1px solid #bfdbfe;border-radius:.75rem;padding:.75rem 1rem;font-size:.9375rem;color:#1e3a8a}
   label{display:block;font-size:12px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.03em;margin-top:12px}
-  input,select,textarea{width:100%;padding:12px;border:1px solid #e2e8f0;border-radius:12px;font-size:15px;margin-top:5px;font-family:inherit}
+  input,select,textarea{width:100%;padding:12px;border:1px solid #e2e8f0;border-radius:12px;font-size:15px;margin-top:5px;font-family:inherit;color:#1e293b;background:#fff}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.15)}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media(max-width:640px){.grid{grid-template-columns:1fr}}
-  .submit{width:100%;margin-top:18px;background:#16a34a;border:0;color:#fff;border-radius:14px;padding:15px;font-size:16px;font-weight:800;cursor:pointer}
+  .submit{width:100%;margin-top:18px;background:#16a34a;border:0;color:#fff;border-radius:.75rem;padding:15px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .15s}
+  .submit:hover{background:#15803d}
   .submit:disabled{opacity:.55;cursor:wait}
-  .hint{color:#64748b;font-size:13.5px;line-height:1.55}
   .msg{display:none;border-radius:12px;padding:13px;margin-top:14px;line-height:1.55}
   .msg.ok{display:block;background:#dcfce7;border:1px solid #22c55e}
   .msg.err{display:block;background:#fee2e2;border:1px solid #ef4444}
   .hp{position:absolute;left:-9999px;opacity:0;height:0;overflow:hidden}
-  a{color:#2563eb}
+  .form-foot{margin-top:14px}
+  .form-foot a{color:#2563eb;font-weight:600}
+  /* Footer — как на главных страницах */
+  footer.site{background:#0f172a;color:#94a3b8;padding:3rem 0;border-top:1px solid #1e293b}
+  @media(max-width:640px){footer.site{padding-bottom:5.5rem}}
+  .footer-grid{display:grid;grid-template-columns:1fr;gap:2rem;margin-bottom:2rem}
+  @media(min-width:768px){.footer-grid{grid-template-columns:repeat(3,1fr)}}
+  .footer-brand{display:flex;align-items:center;gap:.75rem;margin-bottom:1rem}
+  .footer-brand img{height:2.5rem;width:2.5rem;object-fit:contain;border-radius:999px;box-shadow:0 1px 2px rgba(15,23,42,.1)}
+  .footer-brand span{font-size:1.25rem;font-weight:900;letter-spacing:-.025em;color:#fff}
+  footer.site p{font-size:.875rem;margin:0 0 .5rem;line-height:1.55}
+  footer.site .owner{font-size:.75rem;color:#60a5fa;font-weight:700}
+  .footer-social{display:flex;align-items:center;gap:.75rem;margin-top:1rem}
+  .footer-social .rating{display:inline-flex;align-items:center;gap:.375rem;font-size:.75rem;font-weight:700;color:#facc15}
+  .footer-social .rating:hover{color:#fde047}
+  .footer-social .soc{color:#94a3b8;transition:color .15s;display:inline-flex}
+  .footer-social .soc:hover{color:#fff}
+  footer.site h4{color:#fff;font-weight:600;margin:0 0 1rem}
+  footer.site .ic{color:#3b82f6;margin-right:.5rem;vertical-align:-2px}
+  footer.site a{color:inherit}
+  footer.site a:hover{color:#fff}
+  footer.site ul{list-style:none;margin:0;padding:0}
+  footer.site li{margin-bottom:.5rem;font-size:.875rem}
+  footer.site ul a{color:#94a3b8}
+  footer.site ul a:hover{color:#fff}
+  footer.site li.legal-note{font-size:.75rem;color:#60a5fa;margin-top:.5rem}
+  .footer-cities{padding-bottom:2rem;text-align:center;font-size:.875rem}
+  .footer-cities .lbl{color:#64748b}
+  .footer-cities a{color:#60a5fa;font-weight:600}
+  .footer-cities a:hover{color:#fff}
+  .footer-copy{padding-top:2rem;border-top:1px solid #1e293b;text-align:center;font-size:.75rem;color:#64748b}
+  /* Модалки Impressum/Datenschutz — как на главной */
+  .modal{display:none;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:1rem}
+  .modal.open{display:flex}
+  .modal-box{background:#0f172a;color:#fff;max-width:32rem;width:100%;padding:1.5rem;border-radius:1rem;border:1px solid #334155;position:relative;max-height:90vh;overflow-y:auto}
+  .modal-box h3{font-size:1.25rem;font-weight:700;margin:0 0 1rem;color:#60a5fa}
+  .modal-box .body{font-size:.875rem;color:#cbd5e1;line-height:1.6}
+  .modal-box .body p{margin:0 0 .75rem}
+  .modal-close{position:absolute;top:1rem;right:1rem;color:#94a3b8;background:none;border:0;font-size:1.25rem;cursor:pointer;line-height:1}
+  .modal-close:hover{color:#fff}
+  svg.icn{width:1em;height:1em;fill:currentColor;flex-shrink:0}
 </style>
 </head>
 <body>
-<header><div class="wrap">
-  <h1 id="t_title">Termin online anfragen</h1>
-  <p id="t_sub">Sehen Sie unsere freien Termine und fragen Sie Ihren Wunschtermin an. Wir bestätigen ihn persönlich per WhatsApp oder Telefon.</p>
-  <p style="margin-top:8px"><b>Mo–Fr 14:00–20:00 · Sa–So 08:00–20:00</b></p>
-</div></header>
-<main>
-  <div class="langs">
-    <button type="button" data-lang="de" class="on">Deutsch</button>
-    <button type="button" data-lang="ru">Русский</button>
-    <button type="button" data-lang="en">English</button>
+
+<!-- Header -->
+<header class="site">
+  <div class="wrap header-in">
+    <a href="index.html" class="logo" data-home>
+      <img src="logo_main.png" alt="S&amp;B Transport &amp; Service">
+    </a>
+    <nav class="main">
+      <a href="index.html#about" data-nav="about">Über uns</a>
+      <a href="index.html#leistungen" data-nav="leistungen">Leistungen</a>
+      <a href="portfolio.html" data-nav="portfolio">Portfolio</a>
+      <a href="index.html#bewertungen" data-nav="bewertungen">Bewertungen</a>
+      <a href="index.html#preisrechner" data-nav="preisrechner">Preisrechner</a>
+      <a href="index.html#faq" data-nav="faq">FAQ</a>
+      <a href="#kontakt" data-nav="kontakt">Kontakt</a>
+    </nav>
+    <div class="header-actions">
+      <div class="langs" role="group" aria-label="Sprache / Language">
+        <button type="button" data-lang="de" class="on">DE</button>
+        <button type="button" data-lang="ru">RU</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+      <a href="tel:+4917641482060" aria-label="Anrufen" class="btn-phone"><svg class="icn" viewBox="0 0 512 512"><path d="M164.9 24.6c-7.7-18.6-28-28.5-47.4-23.2l-88 24C12.1 30.2 0 46 0 64C0 311.4 200.6 512 448 512c18 0 33.8-12.1 38.6-29.5l24-88c5.3-19.4-4.6-39.7-23.2-47.4l-96-40c-16.3-6.8-35.2-2.1-46.3 11.6L304.7 368C234.3 334.7 177.3 277.7 144 207.3L193.3 167c13.7-11.1 18.4-30 11.6-46.3l-40-96z"/></svg></a>
+      <a href="https://wa.me/4917641482060" target="_blank" rel="noopener" class="btn-wa"><svg class="icn" style="font-size:1.125rem" viewBox="0 0 448 512"><path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.4-26.4-1.3-2.5-5-3.9-10.5-6.6z"/></svg><span>WhatsApp</span></a>
+      <button id="mobile-menu-btn" aria-label="Menü öffnen" class="burger"><svg class="icn" style="font-size:1.5rem" viewBox="0 0 448 512"><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></button>
+    </div>
   </div>
+  <div id="mobile-menu">
+    <a href="index.html#about" data-nav="about">Über uns</a>
+    <a href="index.html#leistungen" data-nav="leistungen">Leistungen</a>
+    <a href="portfolio.html" data-nav="portfolio">Portfolio</a>
+    <a href="index.html#bewertungen" data-nav="bewertungen">Bewertungen</a>
+    <a href="index.html#preisrechner" data-nav="preisrechner">Preisrechner</a>
+    <a href="index.html#faq" data-nav="faq">FAQ</a>
+    <a href="#kontakt" data-nav="kontakt">Kontakt</a>
+  </div>
+</header>
 
-  <section class="card">
-    <h2 id="t_free" style="margin-top:0">Freie Termine</h2>
-    <p class="hint" id="t_free_hint">Nur freie Zeiten werden angezeigt. Ihre Anfrage ist erst nach unserer persönlichen Bestätigung verbindlich.</p>
-    <div id="days"><p class="hint" id="t_loading">Termine werden geladen …</p></div>
-  </section>
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-bg">
+    <picture><source media="(max-width:767px)" srcset="hero_move_mobile_flip.jpg"><img src="hero_move_flip.jpg" alt="Professionelle Umzugshelfer tragen ein Sofa – S&amp;B Transport &amp; Service Nürnberg"></picture>
+    <div class="hero-overlay"></div>
+  </div>
+  <div class="wrap hero-in">
+    <span class="badge-area"><svg class="icn" style="color:#60a5fa" viewBox="0 0 384 512"><path d="M215.7 499.2C267 435 384 279.4 384 192C384 86 298 0 192 0S0 86 0 192c0 87.4 117 243 168.3 307.2c12.3 15.3 35.1 15.3 47.4 0zM192 128a64 64 0 1 1 0 128 64 64 0 1 1 0-128z"/></svg><span id="t_area">Gößweinstein &amp; 50–60 km Umkreis · Fernumzüge möglich (Nürnberg, Erlangen, Bamberg, Bayreuth, Amberg, Kulmbach)</span></span>
+    <div class="hero-pills">
+      <a href="https://share.google/VlLhUk3YSDhuyQl14" target="_blank" rel="noopener noreferrer" class="pill-rating"><svg class="icn" style="color:#eab308" viewBox="0 0 576 512"><path d="M316.9 18C311.6 7 300.4 0 288.1 0s-23.4 7-28.8 18L195 150.3 51.4 171.5c-12 1.8-22 10.2-25.7 21.7s-.7 24.2 7.9 32.7L137.8 327 113.2 474.7c-2 12 3 24.2 12.9 31.3s23 8 33.8 2.3l128.3-68.5 128.3 68.5c10.8 5.7 23.9 4.9 33.8-2.3s14.9-19.3 12.9-31.3L438.5 327 542.7 225.9c8.6-8.5 11.7-21.2 7.9-32.7s-13.7-19.9-25.7-21.7L381.2 150.3 316.9 18z"/></svg><span id="t_rating">5,0 ★ · 14 Bewertungen auf Google</span></a>
+      <a href="tel:+4917641482060" class="pill-phone"><svg class="icn" style="color:#60a5fa" viewBox="0 0 512 512"><path d="M164.9 24.6c-7.7-18.6-28-28.5-47.4-23.2l-88 24C12.1 30.2 0 46 0 64C0 311.4 200.6 512 448 512c18 0 33.8-12.1 38.6-29.5l24-88c5.3-19.4-4.6-39.7-23.2-47.4l-96-40c-16.3-6.8-35.2-2.1-46.3 11.6L304.7 368C234.3 334.7 177.3 277.7 144 207.3L193.3 167c13.7-11.1 18.4-30 11.6-46.3l-40-96z"/></svg><span>+4917641482060</span></a>
+    </div>
+    <h1 id="t_title">Termin online anfragen</h1>
+    <p class="sub" id="t_sub">Sehen Sie unsere freien Termine und fragen Sie Ihren Wunschtermin an. Wir bestätigen ihn persönlich per WhatsApp oder Telefon.</p>
+    <span class="hours"><svg class="icn" style="color:#60a5fa" viewBox="0 0 512 512"><path d="M256 0a256 256 0 1 1 0 512A256 256 0 1 1 256 0zM232 120V256c0 8 4 15.5 10.7 20l96 64c11 7.4 25.9 4.4 33.3-6.7s4.4-25.9-6.7-33.3L280 243.2V120c0-13.3-10.7-24-24-24s-24 10.7-24 24z"/></svg><span>Mo–Fr 14:00–20:00 · Sa–So 08:00–20:00</span></span>
+  </div>
+</section>
 
-  <form class="card" id="bookingForm">
-    <h2 id="t_form" style="margin-top:0">Ihre Anfrage</h2>
-    <p class="hint"><span id="t_selected">Ausgewählter Termin:</span> <b id="selectedSlot">—</b></p>
-    <div class="grid">
-      <div><label id="t_name" for="name">Name *</label><input id="name" required autocomplete="name"></div>
-      <div><label id="t_phone" for="phone">Telefon / WhatsApp *</label><input id="phone" required autocomplete="tel" placeholder="+49 …"></div>
-    </div>
-    <label id="t_service" for="service">Leistung</label>
-    <select id="service">
-      <option>Umzug</option><option>Möbeltaxi</option><option>Entrümpelung</option>
-      <option>Möbelmontage</option><option>Küchenmontage</option>
-      <option>Hausmeisterservice</option><option>Kurierdienste</option>
-    </select>
-    <div class="grid">
-      <div><label id="t_from" for="from">Abholadresse</label><input id="from" autocomplete="street-address" placeholder="Straße, PLZ, Ort"></div>
-      <div><label id="t_to" for="to">Zieladresse</label><input id="to" placeholder="Straße, PLZ, Ort"></div>
-    </div>
-    <label id="t_note" for="note">Was wird transportiert / montiert?</label>
-    <textarea id="note" rows="3" placeholder="z. B. Sofa, 2 Schränke, Doppelbett, 10 Kartons"></textarea>
-    <div class="hp" aria-hidden="true"><label>Website<input id="website" tabindex="-1" autocomplete="off"></label></div>
-    <label style="display:flex;gap:9px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:14px;color:#334155">
-      <input id="consent" type="checkbox" required style="width:auto;margin-top:3px">
-      <span id="t_consent">Ich stimme zu, dass S&amp;B Transport &amp; Service meine Angaben zur Terminbestätigung per Telefon/WhatsApp nutzt.</span>
-    </label>
-    <button class="submit" id="submitBtn" type="submit">Terminanfrage senden</button>
-    <div class="msg" id="msg" role="status"></div>
-    <p class="hint" style="margin-top:14px">
-      <span id="t_ai">🤖 Preis in 1 Minute: unser KI-Assistent auf sb-ts.de rechnet sofort eine faire Preisspanne.</span><br>
-      WhatsApp: <a href="https://wa.me/4917641482060">+4917641482060</a> ·
-      <a href="/">sb-ts.de</a>
-    </p>
-  </form>
+<main>
+  <div class="wrap layout">
+    <section class="card">
+      <h2 id="t_free">Freie Termine</h2>
+      <p class="hint" id="t_free_hint">Nur freie Zeiten werden angezeigt. Ihre Anfrage ist erst nach unserer persönlichen Bestätigung verbindlich.</p>
+      <div id="days"><p class="hint" id="t_loading">Termine werden geladen …</p></div>
+    </section>
+
+    <form class="card" id="bookingForm">
+      <h2 id="t_form">Ihre Anfrage</h2>
+      <p class="selected-line"><span id="t_selected">Ausgewählter Termin:</span> <b id="selectedSlot">—</b></p>
+      <div class="grid">
+        <div><label id="t_name" for="name">Name *</label><input id="name" required autocomplete="name"></div>
+        <div><label id="t_phone" for="phone">Telefon / WhatsApp *</label><input id="phone" required autocomplete="tel" placeholder="+49 …"></div>
+      </div>
+      <label id="t_service" for="service">Leistung</label>
+      <select id="service">
+        <option>Umzug</option><option>Möbeltaxi</option><option>Entrümpelung</option>
+        <option>Möbelmontage</option><option>Küchenmontage</option>
+        <option>Hausmeisterservice</option><option>Kurierdienste</option>
+      </select>
+      <div class="grid">
+        <div><label id="t_from" for="from">Abholadresse</label><input id="from" autocomplete="street-address" placeholder="Straße, PLZ, Ort"></div>
+        <div><label id="t_to" for="to">Zieladresse</label><input id="to" placeholder="Straße, PLZ, Ort"></div>
+      </div>
+      <label id="t_note" for="note">Was wird transportiert / montiert?</label>
+      <textarea id="note" rows="3" placeholder="z. B. Sofa, 2 Schränke, Doppelbett, 10 Kartons"></textarea>
+      <div class="hp" aria-hidden="true"><label>Website<input id="website" tabindex="-1" autocomplete="off"></label></div>
+      <label style="display:flex;gap:9px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:14px;color:#334155">
+        <input id="consent" type="checkbox" required style="width:auto;margin-top:3px">
+        <span id="t_consent">Ich stimme zu, dass S&amp;B Transport &amp; Service meine Angaben zur Terminbestätigung per Telefon/WhatsApp nutzt.</span>
+      </label>
+      <button class="submit" id="submitBtn" type="submit">Terminanfrage senden</button>
+      <div class="msg" id="msg" role="status"></div>
+      <p class="hint form-foot">
+        <span id="t_ai">🤖 Preis in 1 Minute: unser KI-Assistent auf sb-ts.de rechnet sofort eine faire Preisspanne.</span><br>
+        WhatsApp: <a href="https://wa.me/4917641482060">+4917641482060</a> ·
+        <a href="index.html" data-home>sb-ts.de</a>
+      </p>
+    </form>
+  </div>
 </main>
+
+<!-- Footer -->
+<footer class="site" id="kontakt">
+  <div class="wrap footer-grid">
+    <div>
+      <div class="footer-brand">
+        <img src="favicon.png" alt="S&amp;B Logo">
+        <span>S&amp;B Transport &amp; Service</span>
+      </div>
+      <p id="t_footer_tagline">Umzüge, Möbeltaxi, Kurierdienste, Entrümpelung, Möbel- &amp; Küchenmontage &amp; Hausmeisterservice.</p>
+      <p class="owner" id="t_owner">Inhaber: Serhii Balytskyi</p>
+      <div class="footer-social">
+        <a href="https://share.google/VlLhUk3YSDhuyQl14" target="_blank" rel="noopener noreferrer" class="rating"><svg class="icn" viewBox="0 0 488 512"><path d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 123 24.5 166.3 64.9l-67.5 64.9C258.5 52.6 94.3 116.6 94.3 256c0 86.5 69.1 156.6 153.7 156.6 98.2 0 135-70.4 140.8-106.9H248v-85.3h236.1c2.3 12.7 3.9 24.9 3.9 41.4z"/></svg><span id="t_rating_short">5,0 ★ · 14 Bewertungen</span></a>
+        <a href="https://www.instagram.com/sb.transport.service" target="_blank" rel="noopener noreferrer" aria-label="Instagram" class="soc"><svg class="icn" style="font-size:1.125rem" viewBox="0 0 448 512"><path d="M224.1 141c-63.6 0-114.9 51.3-114.9 114.9s51.3 114.9 114.9 114.9S339 319.5 339 255.9 287.7 141 224.1 141zm0 189.6c-41.1 0-74.7-33.5-74.7-74.7s33.5-74.7 74.7-74.7 74.7 33.5 74.7 74.7-33.6 74.7-74.7 74.7zm146.4-194.3c0 14.9-12 26.8-26.8 26.8-14.9 0-26.8-12-26.8-26.8s12-26.8 26.8-26.8 26.8 12 26.8 26.8zm76.1 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM398.8 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z"/></svg></a>
+        <a href="https://www.facebook.com/profile.php?id=61596488047761" target="_blank" rel="noopener noreferrer" aria-label="Facebook" class="soc"><svg class="icn" style="font-size:1.125rem" viewBox="0 0 512 512"><path d="M512 256C512 114.6 397.4 0 256 0S0 114.6 0 256C0 376 82.7 476.4 194.2 504.5V334.2H141.4V256h52.8V222.3c0-87.1 39.4-127.5 125-127.5c16.2 0 44.2 3.2 55.7 6.4V172c-6-.6-16.5-1-29.6-1c-42 0-58.2 15.9-58.2 57.2V256h83.6l-14.4 78.2H287V510.1C413.8 494.8 512 386.9 512 256z"/></svg></a>
+      </div>
+    </div>
+    <div>
+      <h4 id="t_footer_contact">Kontakt</h4>
+      <p><svg class="icn ic" viewBox="0 0 384 512"><path d="M215.7 499.2C267 435 384 279.4 384 192C384 86 298 0 192 0S0 86 0 192c0 87.4 117 243 168.3 307.2c12.3 15.3 35.1 15.3 47.4 0zM192 128a64 64 0 1 1 0 128 64 64 0 1 1 0-128z"/></svg>Behringersmühle 15, 91327 Gößweinstein</p>
+      <p><svg class="icn ic" viewBox="0 0 512 512"><path d="M164.9 24.6c-7.7-18.6-28-28.5-47.4-23.2l-88 24C12.1 30.2 0 46 0 64C0 311.4 200.6 512 448 512c18 0 33.8-12.1 38.6-29.5l24-88c5.3-19.4-4.6-39.7-23.2-47.4l-96-40c-16.3-6.8-35.2-2.1-46.3 11.6L304.7 368C234.3 334.7 177.3 277.7 144 207.3L193.3 167c13.7-11.1 18.4-30 11.6-46.3l-40-96z"/></svg><a href="tel:+4917641482060">+4917641482060</a></p>
+      <p><svg class="icn ic" viewBox="0 0 512 512"><path d="M48 64C21.5 64 0 85.5 0 112c0 15.1 7.1 29.3 19.2 38.4L236.8 313.6c11.4 8.5 27 8.5 38.4 0L492.8 150.4c12.1-9.1 19.2-23.3 19.2-38.4c0-26.5-21.5-48-48-48H48zM0 176V384c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V176L294.4 339.2c-22.8 17.1-54 17.1-76.8 0L0 176z"/></svg><a href="mailto:balytskyiserhii@gmail.com">balytskyiserhii@gmail.com</a></p>
+      <p><svg class="icn ic" viewBox="0 0 512 512"><path d="M256 0a256 256 0 1 1 0 512A256 256 0 1 1 256 0zM232 120V256c0 8 4 15.5 10.7 20l96 64c11 7.4 25.9 4.4 33.3-6.7s4.4-25.9-6.7-33.3L280 243.2V120c0-13.3-10.7-24-24-24s-24 10.7-24 24z"/></svg>Mo–Fr 14:00–20:00 · Sa–So 08:00–20:00</p>
+    </div>
+    <div>
+      <h4 id="t_footer_legal">Rechtliches</h4>
+      <ul>
+        <li><a style="color:#94a3b8" href="#" onclick="openModal('impressum-modal'); return false;">Impressum</a></li>
+        <li><a style="color:#94a3b8" href="#" onclick="openModal('datenschutz-modal'); return false;" id="t_privacy">Datenschutzerklärung</a></li>
+        <li class="legal-note" id="t_klein">Kleinunternehmer gemäß § 19 UStG</li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap footer-cities"><span class="lbl" id="t_umzug_in">Umzug in:</span> <a href="umzug-nuernberg.html" data-city="nuernberg">Nürnberg</a> · <a href="umzug-bamberg.html" data-city="bamberg">Bamberg</a> · <a href="umzug-bayreuth.html" data-city="bayreuth">Bayreuth</a></div>
+  <div class="wrap footer-copy" id="t_rights">&copy; 2026 Serhii Balytskyi S&amp;B Transport &amp; Service. Alle Rechte vorbehalten.</div>
+</footer>
+
+<!-- Modals -->
+<div id="impressum-modal" class="modal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('impressum-modal')" aria-label="Schließen">✕</button>
+    <h3>Impressum</h3>
+    <div class="body">
+      <p><strong>Angaben gemäß § 5 TMG / DDG:</strong></p>
+      <p>S&amp;B Transport &amp; Service<br>Inhaber: Serhii Balytskyi<br>Behringersmühle 15<br>91327 Gößweinstein<br>Deutschland</p>
+      <p><strong>Kontakt:</strong><br>Telefon: +4917641482060<br>E-Mail: balytskyiserhii@gmail.com</p>
+      <p><strong>Umsatzsteuer:</strong><br>Aufgrund des Kleinunternehmerstatus gem. § 19 UStG erheben wir keine Umsatzsteuer und weisen diese nicht aus.</p>
+    </div>
+  </div>
+</div>
+
+<div id="datenschutz-modal" class="modal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('datenschutz-modal')" aria-label="Schließen">✕</button>
+    <h3>Datenschutzerklärung</h3>
+    <div class="body">
+      <p><strong>1. Datenschutz auf einen Blick</strong></p>
+      <p>Die folgenden Hinweise geben einen einfachen Überblick darüber, was mit Ihren personenbezogenen Daten passiert, wenn Sie unsere Website besuchen. Verantwortlicher im Sinne der DSGVO ist Serhii Balytskyi.</p>
+      <p><strong>2. Anfragen über Rechner und Chat</strong></p>
+      <p>Wenn Sie unseren Preisrechner oder den Website-Chat nutzen und eine Anfrage absenden (z. B. per WhatsApp-Button), speichern wir die von Ihnen angegebenen Daten (Art der Leistung, Adressen, Kontaktdaten und Nachrichten) in unserem internen Anfragen-System, um Ihre Anfrage zu bearbeiten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO. Eine Weitergabe an Dritte erfolgt nicht.</p>
+    </div>
+  </div>
+</div>
+
 <script>
 "use strict";
+function openModal(id) { document.getElementById(id).classList.add("open"); }
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+document.querySelectorAll(".modal").forEach(function (m) {
+  m.addEventListener("click", function (e) { if (e.target === m) m.classList.remove("open"); });
+});
+var mobileMenuBtn = document.getElementById("mobile-menu-btn");
+var mobileMenu = document.getElementById("mobile-menu");
+if (mobileMenuBtn && mobileMenu) {
+  mobileMenuBtn.addEventListener("click", function () { mobileMenu.classList.toggle("open"); });
+  mobileMenu.querySelectorAll("a").forEach(function (a) {
+    a.addEventListener("click", function () { mobileMenu.classList.remove("open"); });
+  });
+}
+
 var I18N = {
   de: {
     title: "Termin online anfragen",
     sub: "Sehen Sie unsere freien Termine und fragen Sie Ihren Wunschtermin an. Wir bestätigen ihn persönlich per WhatsApp oder Telefon.",
+    area: "Gößweinstein & 50–60 km Umkreis · Fernumzüge möglich (Nürnberg, Erlangen, Bamberg, Bayreuth, Amberg, Kulmbach)",
+    rating: "5,0 ★ · 14 Bewertungen auf Google", ratingShort: "5,0 ★ · 14 Bewertungen",
+    nav: { about: "Über uns", leistungen: "Leistungen", portfolio: "Portfolio", bewertungen: "Bewertungen", preisrechner: "Preisrechner", faq: "FAQ", kontakt: "Kontakt" },
+    home: "index.html", portfolio: "portfolio.html", citySuffix: "",
+    footerTagline: "Umzüge, Möbeltaxi, Kurierdienste, Entrümpelung, Möbel- & Küchenmontage & Hausmeisterservice.",
+    owner: "Inhaber: Serhii Balytskyi", footerContact: "Kontakt", footerLegal: "Rechtliches",
+    privacy: "Datenschutzerklärung", klein: "Kleinunternehmer gemäß § 19 UStG",
+    umzugIn: "Umzug in:", rights: "© 2026 Serhii Balytskyi S&B Transport & Service. Alle Rechte vorbehalten.",
     free: "Freie Termine",
     freeHint: "Nur freie Zeiten werden angezeigt. Ihre Anfrage ist erst nach unserer persönlichen Bestätigung verbindlich.",
     loading: "Termine werden geladen …",
@@ -109,10 +375,21 @@ var I18N = {
     error: "Die Anfrage konnte nicht gesendet werden. Bitte schreiben Sie uns per WhatsApp: +4917641482060",
     disabled: "Online-Termine sind gerade deaktiviert. Bitte schreiben Sie uns per WhatsApp: +4917641482060",
     weekdays: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
+    months: ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"],
+    legendFree: "frei", legendBusy: "ausgebucht", legendHoliday: "Feiertag", legendOn: "ausgewählt", holiday: "Feiertag",
+    chooseDay: "Bitte einen freien Tag wählen", times: "Freie Zeiten",
   },
   ru: {
     title: "Онлайн-бронь даты",
     sub: "Посмотрите свободные даты и отправьте заявку на удобное время. Мы подтвердим термин лично в WhatsApp или по телефону.",
+    area: "Гёссвайнштайн и 50–60 км вокруг · дальние переезды возможны (Нюрнберг, Эрланген, Бамберг, Байройт, Амберг, Кульмбах)",
+    rating: "5,0 ★ · 14 отзывов в Google", ratingShort: "5,0 ★ · 14 отзывов",
+    nav: { about: "О нас", leistungen: "Услуги", portfolio: "Портфолио", bewertungen: "Отзывы", preisrechner: "Калькулятор цен", faq: "FAQ", kontakt: "Контакты" },
+    home: "ru.html", portfolio: "portfolio-ru.html", citySuffix: "-ru",
+    footerTagline: "Переезды, Möbeltaxi, курьерские услуги, Entrümpelung, сборка мебели и кухонь, Hausmeisterservice.",
+    owner: "Владелец: Serhii Balytskyi", footerContact: "Контакты", footerLegal: "Правовая информация",
+    privacy: "Политика конфиденциальности", klein: "Kleinunternehmer по § 19 UStG",
+    umzugIn: "Переезд в:", rights: "© 2026 Serhii Balytskyi S&B Transport & Service. Все права защищены.",
     free: "Свободные термины",
     freeHint: "Показано только свободное время. Заявка становится обязательной только после нашего личного подтверждения.",
     loading: "Загружаем термины …",
@@ -127,10 +404,21 @@ var I18N = {
     error: "Заявку отправить не удалось. Напишите нам в WhatsApp: +4917641482060",
     disabled: "Онлайн-бронь сейчас выключена. Напишите нам в WhatsApp: +4917641482060",
     weekdays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
+    months: ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"],
+    legendFree: "свободно", legendBusy: "занято", legendHoliday: "праздник", legendOn: "выбрано", holiday: "праздник",
+    chooseDay: "Выберите свободный день", times: "Свободное время",
   },
   en: {
     title: "Request a date online",
     sub: "See our available dates and request your preferred slot. We confirm it personally via WhatsApp or phone.",
+    area: "Gößweinstein & 50–60 km radius · long-distance moves possible (Nuremberg, Erlangen, Bamberg, Bayreuth, Amberg, Kulmbach)",
+    rating: "5.0 ★ · 14 reviews on Google", ratingShort: "5.0 ★ · 14 reviews",
+    nav: { about: "About Us", leistungen: "Services", portfolio: "Portfolio", bewertungen: "Reviews", preisrechner: "Price calculator", faq: "FAQ", kontakt: "Contact" },
+    home: "en.html", portfolio: "portfolio-en.html", citySuffix: "-en",
+    footerTagline: "Moves, furniture taxi, courier services, house clearance, furniture & kitchen assembly & caretaker service.",
+    owner: "Owner: Serhii Balytskyi", footerContact: "Contact", footerLegal: "Legal",
+    privacy: "Privacy policy", klein: "Small business under § 19 UStG",
+    umzugIn: "Moving in:", rights: "© 2026 Serhii Balytskyi S&B Transport & Service. All rights reserved.",
     free: "Available dates",
     freeHint: "Only free times are shown. Your request becomes binding only after our personal confirmation.",
     loading: "Loading dates …",
@@ -145,12 +433,16 @@ var I18N = {
     error: "The request could not be sent. Please message us on WhatsApp: +4917641482060",
     disabled: "Online booking is currently disabled. Please message us on WhatsApp: +4917641482060",
     weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    months: ["January","February","March","April","May","June","July","August","September","October","November","December"],
+    legendFree: "free", legendBusy: "fully booked", legendHoliday: "holiday", legendOn: "selected", holiday: "holiday",
+    chooseDay: "Please choose a free day", times: "Available times",
   },
 };
 var lang = new URLSearchParams(location.search).get("lang") || "de";
 if (!I18N[lang]) lang = "de";
 var tenantSlug = new URLSearchParams(location.search).get("c") || "sb-transport";
 var selected = null;
+var selectedDay = null;
 var daysData = [];
 
 function t(key) { return I18N[lang][key]; }
@@ -168,6 +460,29 @@ function applyLang() {
   document.title = t("title") + " — S&B Transport & Service";
   document.getElementById("t_title").textContent = t("title");
   document.getElementById("t_sub").textContent = t("sub");
+  document.getElementById("t_area").textContent = t("area");
+  document.getElementById("t_rating").textContent = t("rating");
+  document.getElementById("t_rating_short").textContent = t("ratingShort");
+  document.getElementById("t_footer_tagline").textContent = t("footerTagline");
+  document.getElementById("t_owner").textContent = t("owner");
+  document.getElementById("t_footer_contact").textContent = t("footerContact");
+  document.getElementById("t_footer_legal").textContent = t("footerLegal");
+  document.getElementById("t_privacy").textContent = t("privacy");
+  document.getElementById("t_klein").textContent = t("klein");
+  document.getElementById("t_umzug_in").textContent = t("umzugIn");
+  document.getElementById("t_rights").textContent = t("rights");
+  // Навигация и ссылки ведут на страницы выбранного языка, как на основном сайте.
+  document.querySelectorAll("[data-nav]").forEach(function (a) {
+    var key = a.dataset.nav;
+    a.textContent = t("nav")[key];
+    if (key === "kontakt") a.href = "#kontakt";
+    else if (key === "portfolio") a.href = t("portfolio");
+    else a.href = t("home") + "#" + key;
+  });
+  document.querySelectorAll("[data-home]").forEach(function (a) { a.href = t("home"); });
+  document.querySelectorAll("[data-city]").forEach(function (a) {
+    a.href = "umzug-" + a.dataset.city + t("citySuffix") + ".html";
+  });
   document.getElementById("t_free").textContent = t("free");
   document.getElementById("t_free_hint").textContent = t("freeHint");
   document.getElementById("t_form").textContent = t("form");
@@ -197,18 +512,75 @@ function renderDays() {
     box.innerHTML = '<p class="hint">' + esc(t("loading")) + "</p>";
     return;
   }
-  box.innerHTML = daysData.map(function (day) {
-    var slots = day.slots.length
-      ? '<div class="slots">' + day.slots.map(function (time) {
-          var on = selected && selected.date === day.date && selected.time === time;
-          return '<button type="button" class="slot' + (on ? " on" : "") +
-            '" data-date="' + esc(day.date) + '" data-time="' + esc(time) + '">' +
-            esc(time) + "</button>";
-        }).join("") + "</div>"
-      : '<span class="none">' + esc(t("noSlots")) + "</span>";
-    return '<div class="day"><b>' + esc(t("weekdays")[day.weekday]) + ", " +
-      esc(fmtDate(day.date)) + "</b>" + slots + "</div>";
-  }).join("");
+  // По умолчанию открыт первый день со свободным временем.
+  if (!selectedDay || !daysData.some(function (d) { return d.date === selectedDay && d.slots.length; })) {
+    var first = daysData.find(function (d) { return d.slots.length; });
+    selectedDay = first ? first.date : null;
+  }
+  var todayIso = daysData[0].date;
+  // Группируем дни по месяцам: декабрь и январь — двумя сетками.
+  var months = [];
+  daysData.forEach(function (day) {
+    var key = day.date.slice(0, 7);
+    var m = months.find(function (x) { return x.key === key; });
+    if (!m) { m = { key: key, days: [] }; months.push(m); }
+    m.days.push(day);
+  });
+  var wdOrder = [1, 2, 3, 4, 5, 6, 0]; // неделя с понедельника
+  var html = '<div class="legend">' +
+    '<span><i class="lg-free"></i>' + esc(t("legendFree")) + "</span>" +
+    '<span><i class="lg-busy"></i>' + esc(t("legendBusy")) + "</span>" +
+    '<span><i class="lg-holiday"></i>' + esc(t("legendHoliday")) + "</span>" +
+    '<span><i class="lg-on"></i>' + esc(t("legendOn")) + "</span></div>";
+  months.forEach(function (m) {
+    var y = m.key.slice(0, 4), mo = Number(m.key.slice(5, 7)) - 1;
+    html += '<div class="cal-month"><h3>' + esc(t("months")[mo]) + " " + esc(y) +
+      '</h3><div class="cal-grid">';
+    wdOrder.forEach(function (wd) {
+      html += '<div class="cal-wd">' + esc(t("weekdays")[wd]) + "</div>";
+    });
+    // Пустые клетки, чтобы первый день окна встал под свой день недели.
+    var firstDate = m.days[0].date;
+    var offset = (new Date(firstDate + "T12:00:00Z").getUTCDay() + 6) % 7;
+    for (var i = 0; i < offset; i++) html += '<div class="cal-empty"></div>';
+    m.days.forEach(function (day) {
+      var holiday = !!day.holiday;
+      var free = !holiday && day.slots.length > 0;
+      var cls = "cal-day" + (free ? "" : " busy") + (holiday ? " holiday" : "") +
+        (day.date === selectedDay ? " on" : "") +
+        (day.date === todayIso ? " today" : "");
+      html += '<button type="button" class="' + cls + '" data-day="' + esc(day.date) + '"' +
+        (free ? "" : " disabled") + ' aria-pressed="' + (day.date === selectedDay) + '"' +
+        (holiday ? ' aria-label="' + esc(fmtDate(day.date) + " · " + t("holiday")) + '"' : "") + ">" +
+        '<span class="num">' + esc(String(Number(day.date.slice(8, 10)))) + "</span>" +
+        '<span class="cnt">' + esc(holiday ? t("holiday") : (free ? day.slots.length + "×" : t("noSlots"))) + "</span></button>";
+    });
+    html += "</div></div>";
+  });
+  // Панель времени выбранного дня.
+  var cur = daysData.find(function (d) { return d.date === selectedDay; });
+  html += '<div class="day-panel">';
+  if (cur && cur.slots.length) {
+    html += "<b>" + esc(t("weekdays")[cur.weekday]) + ", " + esc(fmtDate(cur.date)) +
+      " · " + esc(t("times")) + '</b><div class="slots">' +
+      cur.slots.map(function (time) {
+        var on = selected && selected.date === cur.date && selected.time === time;
+        return '<button type="button" class="slot' + (on ? " on" : "") +
+          '" data-date="' + esc(cur.date) + '" data-time="' + esc(time) + '">' +
+          esc(time) + "</button>";
+      }).join("") + "</div>";
+  } else {
+    html += '<span class="none">' + esc(t("chooseDay")) + "</span>";
+  }
+  html += "</div>";
+  box.innerHTML = html;
+  box.querySelectorAll(".cal-day:not(.busy)").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      selectedDay = btn.dataset.day;
+      if (selected && selected.date !== selectedDay) { selected = null; renderSelected(); }
+      renderDays();
+    });
+  });
   box.querySelectorAll(".slot").forEach(function (btn) {
     btn.addEventListener("click", function () {
       selected = { date: btn.dataset.date, time: btn.dataset.time };
