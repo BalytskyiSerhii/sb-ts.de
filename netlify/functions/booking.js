@@ -5,8 +5,15 @@
 //      -> лид со статусом booking_pending. Это НЕ подтверждённая бронь:
 //         слот удерживается, подтверждает только владелец в трекере.
 // Часы работы: Mo–Fr 14:00–20:00, Sa–So 08:00–20:00 (Europe/Berlin).
-// Занятость считается по заказам booked/done/review_asked и уже
-// ожидающим подтверждения броням, с длительностью и буфером из настроек.
+// Занятость: подтверждённый заказ (booked/done/review_asked) закрывает
+// ВЕСЬ день — переезд редко заканчивается по расписанию, и клиент не должен
+// видеть «свободно с 12:00» в день, когда с 08:00 уже идёт заказ.
+// Ожидающая подтверждения бронь (booking_pending) удерживает только свой
+// интервал с длительностью и буфером из настроек.
+// Праздники Баварии закрыты полностью, как выходные (решение Сергея
+// 2026-12-23: «Праздники закрывай, как выходные дни»), включая 24.12 и
+// 31.12: слотов в эти дни сервер не отдаёт, POST на праздник отклоняется
+// повторной проверкой слота.
 "use strict";
 const webpush = require("web-push");
 
@@ -96,6 +103,52 @@ function workHours(iso) {
   const wd = weekday(iso);
   return (wd === 0 || wd === 6) ? { open: 8, close: 20 } : { open: 14, close: 20 };
 }
+
+// Пасхальное воскресенье по алгоритму Гаусса (Computus) — подвижные
+// праздники считаются на любой год, список не устаревает.
+function easterSunday(year) {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+  const d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return year + "-" + String(month).padStart(2, "0") + "-" +
+    String(day).padStart(2, "0");
+}
+
+// Код праздника Баварии для даты или null. Фиксированные даты + подвижные
+// от Пасхи; 24.12 и 31.12 закрыты решением Сергея, хотя официально это
+// не праздники. Mariä Himmelfahrt (15.08) — праздник в большей части
+// Баварии, включая район Gößweinstein/Forchheim.
+function holidayCode(iso) {
+  const fixed = {
+    "01-01": "neujahr",
+    "01-06": "heilige_drei_koenige",
+    "05-01": "tag_der_arbeit",
+    "08-15": "mariae_himmelfahrt",
+    "10-03": "tag_der_deutschen_einheit",
+    "11-01": "allerheiligen",
+    "12-24": "heiligabend",
+    "12-25": "erster_weihnachtstag",
+    "12-26": "zweiter_weihnachtstag",
+    "12-31": "silvester",
+  };
+  const code = fixed[iso.slice(5)];
+  if (code) return code;
+  const easter = easterSunday(Number(iso.slice(0, 4)));
+  const movable = {
+    [addDays(easter, -2)]: "karfreitag",
+    [addDays(easter, 1)]: "ostermontag",
+    [addDays(easter, 39)]: "christi_himmelfahrt",
+    [addDays(easter, 50)]: "pfingstmontag",
+    [addDays(easter, 60)]: "fronleichnam",
+  };
+  return movable[iso] || null;
+}
 function parseTime(t) {
   const m = String(t || "").match(/^(\d{1,2}):(\d{2})/);
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
@@ -124,24 +177,48 @@ function slotFree(startMin, busy, cfg) {
   return busy.every((b) => startMin + span <= b || b + span <= startMin);
 }
 
+// Возвращает { blockedDays: {iso:true}, busyTimes: {iso:[минуты]} }.
+// Ошибка запроса НЕ превращается в «все дни свободны»: бросаем наверх,
+// клиент увидит ошибку загрузки, а не ложно свободные занятые дни.
 async function busyByDate(tenantId, fromDate, toDate) {
   const res = await sbFetch(
     "leads?tenant_id=eq." + tenantId +
     "&job_date=gte." + fromDate + "&job_date=lte." + toDate +
     "&status=in.(booked,done,review_asked,booking_pending)" +
-    "&select=job_date,job_time");
-  const rows = await res.json().catch(() => []);
-  const map = {};
-  (Array.isArray(rows) ? rows : []).forEach((r) => {
+    "&select=job_date,job_time,status");
+  if (!res.ok) throw new Error("busy_query_failed_" + res.status);
+  const rows = await res.json().catch(() => null);
+  if (!Array.isArray(rows)) throw new Error("busy_query_bad_response");
+  const blockedDays = {};
+  const busyTimes = {};
+  rows.forEach((r) => {
+    if (!r.job_date) return;
     const mins = parseTime(r.job_time);
-    if (mins === null) { // заказ без времени блокирует весь день
-      map[r.job_date] = map[r.job_date] || [];
-      for (let t = 0; t < 24 * 60; t += 30) map[r.job_date].push(t);
+    // Подтверждённый заказ закрывает весь день целиком, в какое бы время
+    // он ни начинался. Ожидающая бронь без времени — тоже весь день.
+    if (r.status !== "booking_pending" || mins === null) {
+      blockedDays[r.job_date] = true;
       return;
     }
-    (map[r.job_date] = map[r.job_date] || []).push(mins);
+    (busyTimes[r.job_date] = busyTimes[r.job_date] || []).push(mins);
   });
-  return map;
+  return { blockedDays, busyTimes };
+}
+
+// Чистая логика одного дня — для локальных тестов без базы.
+function slotsForDay(date, dayIndex, nowMinutes, cfg, busy) {
+  const holiday = holidayCode(date);
+  if (holiday) {
+    return { date, weekday: weekday(date), slots: [], busy: true, holiday };
+  }
+  if (busy.blockedDays[date]) return { date, weekday: weekday(date), slots: [], busy: true };
+  const slots = dayStarts(date, cfg).filter((start) => {
+    // Минимальное предупреждение: сегодня и ближайшие часы не отдаём.
+    const noticeMin = dayIndex * 24 * 60 + start - nowMinutes;
+    if (noticeMin < cfg.minNoticeHours * 60) return false;
+    return slotFree(start, busy.busyTimes[date] || [], cfg);
+  }).map(fmtTime);
+  return { date, weekday: weekday(date), slots, busy: false };
 }
 
 async function availableSlots(tenant, cfg) {
@@ -151,14 +228,7 @@ async function availableSlots(tenant, cfg) {
   const busy = await busyByDate(tenant.id, from, to);
   const days = [];
   for (let i = 0; i < cfg.daysAhead; i++) {
-    const date = addDays(from, i);
-    const slots = dayStarts(date, cfg).filter((start) => {
-      // Минимальное предупреждение: сегодня и ближайшие часы не отдаём.
-      const noticeMin = i * 24 * 60 + start - now.minutes;
-      if (noticeMin < cfg.minNoticeHours * 60) return false;
-      return slotFree(start, busy[date] || [], cfg);
-    }).map(fmtTime);
-    days.push({ date, weekday: weekday(date), slots });
+    days.push(slotsForDay(addDays(from, i), i, now.minutes, cfg, busy));
   }
   return days;
 }
@@ -207,7 +277,7 @@ function replyDrafts(lead, price) {
 
 async function sendPush(tenantId, lead, price) {
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) return;
-  const res = await sbFetch("push_subscriptions?tenant_id=eq." + tenantId + "&select=*");
+  const res = await sbFetch("push_subscriptions?tenant_id=eq." + tenantId + "&helper_id=is.null&select=*");
   const subs = await res.json().catch(() => []);
   if (!Array.isArray(subs)) return;
   const payload = JSON.stringify({
@@ -347,4 +417,4 @@ exports.handler = async (event) => {
 };
 
 // Для локальных тестов логики слотов.
-exports.__test = { dayStarts, slotFree, workHours, estimatePrice, bookingCfg, fmtTime };
+exports.__test = { dayStarts, slotFree, workHours, estimatePrice, bookingCfg, fmtTime, slotsForDay, holidayCode, easterSunday };
