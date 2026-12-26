@@ -80,6 +80,10 @@ Datum als YYYY-MM-DD, wenn erkennbar (heutiges Datum steht in der Anfrage-Nachri
 Telefon im internationalen Format mit +49, wenn erkennbar.
 service: kurze deutsche Bezeichnung, immer auf Deutsch übersetzen, z. B. "Umzug", "Möbeltaxi", "Entrümpelung", "Möbelmontage", "Küchenmontage", "Hausmeisterservice", "Kurierdienst", "Webdesign / Website".
 source: NUR einer dieser Kanäle: "WhatsApp", "Kleinanzeigen", "MyHammer", "Facebook Gruppe", "E-Mail", sonst "🤖 ИИ-приём". NIEMALS eine E-Mail-Adresse, Telefonnummer oder einen Namen als source eintragen.
+from_addr/to_addr: Adresse GENAU so übernehmen, wie der Kunde sie nennt.
+Stadt und PLZ NIEMALS erfinden oder aus der Region raten: nennt der
+Kunde nur eine Straße ohne Stadt/PLZ, bleibt die Adresse ohne Stadt —
+die Prüfung beim Speichern fragt den Inhaber nach der Stadt.
 furniture: NUR eine saubere deutsche Möbelliste, Positionen mit Komma
 getrennt, Anzahl als Zahl vor der Position (z. B. "3 PAX Schränke, Bett,
 Kinderbett, 2 Vitrinenschränke, Couch, Waschmaschine, Umzugskartons,
