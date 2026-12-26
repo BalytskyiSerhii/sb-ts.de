@@ -80,19 +80,29 @@ Datum als YYYY-MM-DD, wenn erkennbar (heutiges Datum steht in der Anfrage-Nachri
 Telefon im internationalen Format mit +49, wenn erkennbar.
 service: kurze deutsche Bezeichnung, immer auf Deutsch übersetzen, z. B. "Umzug", "Möbeltaxi", "Entrümpelung", "Möbelmontage", "Küchenmontage", "Hausmeisterservice", "Kurierdienst", "Webdesign / Website".
 source: NUR einer dieser Kanäle: "WhatsApp", "Kleinanzeigen", "MyHammer", "Facebook Gruppe", "E-Mail", sonst "🤖 ИИ-приём". NIEMALS eine E-Mail-Adresse, Telefonnummer oder einen Namen als source eintragen.
-furniture: Möbel und Umfang ausschließlich auf Deutsch, auch wenn die
-Anfrage Russisch, Ukrainisch oder Englisch ist, z. B. "диван и шкаф" ->
-"Sofa und Kleiderschrank". Diese Angabe kann in deutsche Dokumente
-übernommen werden, daher keine kyrillischen Zeichen.
-floors: Etage/Aufzug auf Deutsch, z. B. "3. Stock, kein Aufzug".
-floors_ru: dieselbe Angabe vollständig auf Russisch, z. B.
-"3-й этаж, без лифта". furniture_ru: Möbel und Umfang vollständig auf
-Russisch übersetzen, jede Position und Anzahl übernehmen; nur Marken,
-Modelle, Eigennamen und Adressen unverändert lassen. Keine deutschen
-Möbelbezeichnungen in furniture_ru stehen lassen.
-note: interne Zusammenfassung vollständig auf Russisch mit allen wichtigen
-Details, die in kein anderes Feld passen. Auch Möbel, Etagen und Umfang
-in note nur auf Russisch; Marken/Modelle/Adressen dürfen bleiben.
+furniture: NUR eine saubere deutsche Möbelliste, Positionen mit Komma
+getrennt, Anzahl als Zahl vor der Position (z. B. "3 PAX Schränke, Bett,
+Kinderbett, 2 Vitrinenschränke, Couch, Waschmaschine, Umzugskartons,
+Balkonmöbel, Kellerinhalt (5 m²)"). Regeln:
+- Jede Sache GENAU EINMAL, keine Duplikate und keine Übersetzung derselben
+  Sache in einer zweiten Sprache.
+- Zahlen in Worten und Dezimalzahlen sind keine Stückzahlen von Möbeln:
+  "Umzugskartons für 2,5 Personen" wird zu "Umzugskartons" (ohne Zahl),
+  NIEMALS eine Position "Personen". Nur eine ausdrücklich genannte
+  Kartonanzahl übernehmen ("20 Kartons" bleibt "20 Umzugskartons").
+- Balkonmöbel, Kellerinhalt/Kellerabteil und Abstellraum NICHT verlieren,
+  als eigene Position übernehmen.
+- Sachen, die NICHT transportiert werden ("Kühlschrank bleibt",
+  "nicht mitnehmen"), NICHT in furniture aufnehmen, sondern in note
+  als "Nicht transportieren: ..." vermerken.
+- Adressen, Etagen, Aufzug, Datum und Sonderbedingungen gehören in ihre
+  eigenen Felder bzw. note, nicht in die Möbelliste. Keine Fläche/Volumen
+  (m²/m³) als Möbelposition, außer Kellerinhalt mit Fläche.
+furniture_ru: russische Übersetzung derselben Liste NUR als Übersetzung,
+keine zusätzlichen Positionen und keine Wiederholung in note.
+note: interne Zusammenfassung auf Russisch OHNE die Möbelliste zu
+wiederholen (keine Möbelpositionen doppelt), dafür Besonderheiten,
+"Nicht transportieren"-Vermerke und offene Fragen.
 Antworte NUR mit JSON, ohne Markdown:
 {"name":"","phone":"","email":"","service":"","from_addr":"","to_addr":"","job_date":"","job_time":"","price":"","source":"","floors":"","floors_ru":"","furniture":"","furniture_ru":"","language":"","note":""}`;
 
@@ -105,6 +115,32 @@ function normalizeSource(raw) {
   if (low.includes("facebook")) return "Facebook Gruppe";
   if (low.includes("e-mail") || low.includes("email") || s.includes("@")) return "E-Mail";
   return "🤖 ИИ-приём";
+}
+
+
+// Чистка списка мебели после Gemini (1.7.14): тот же формат, что читает
+// протокол — одна немецкая строка без дублей и мусора «Personen».
+function cleanFurnitureList(raw) {
+  const chunks = String(raw || "")
+    .split(/(?<!\d),|,(?!\d)|[;\n•·]+/)
+    .map((c) => c.trim()).filter(Boolean);
+  const out = [], seen = new Set();
+  for (let c of chunks) {
+    if (/^\d+(?:[.,]\d+)?\s*(personen|person)\b/i.test(c) || /^(personen|person)\b/i.test(c)) continue;
+    if (/(kartons?|kisten)/i.test(c) &&
+        /(für|for)\s+[\d.,]+\s*(personen|person)/i.test(c)) c = "Umzugskartons";
+    else if (/(keller)/i.test(c)) {
+      const area = c.match(/(\d+(?:[.,]\d+)?)\s*(?:m²|m2|qm)/i);
+      c = "Kellerinhalt" + (area ? " (" + area[1].replace(".", ",") + " m²)" : "");
+    } else if (/(balkon|balcony)/i.test(c) && /(möbel|furniture|lounge)/i.test(c)) {
+      c = "Balkonmöbel";
+    }
+    const key = c.toLowerCase().replace(/^\d+(?:[.,]\d+)?\s+/, "");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(c.slice(0, 80));
+  }
+  return out.join(", ").slice(0, 800);
 }
 
 function cleanLead(v) {
@@ -128,7 +164,7 @@ function cleanLead(v) {
     source: normalizeSource(v.source),
     floors: de(v.floors, 200),
     floors_ru: s(v.floors_ru, 200),
-    furniture: de(v.furniture, 600),
+    furniture: cleanFurnitureList(de(v.furniture, 800)),
     furniture_ru: s(v.furniture_ru, 800),
     language: s(v.language, 40),
     note: s(v.note, 1500),
@@ -227,3 +263,4 @@ exports.handler = async (event) => {
 
 // Для локальных тестов чистой логики.
 exports._cleanLead = cleanLead;
+exports._cleanFurnitureList = cleanFurnitureList;

@@ -177,11 +177,32 @@ reine Systemnachrichten sind KEINE Anfrage.
 Extrahiere NUR, was wirklich in der E-Mail steht. Erfinde nichts.
 Preis/Budget nur übernehmen, wenn der Kunde ihn nennt; niemals schätzen.
 Datum YYYY-MM-DD, Uhrzeit HH:MM, Telefon international mit +49.
-service, floors und furniture immer auf Deutsch (keine kyrillischen Zeichen),
-auch wenn die E-Mail Russisch/Ukrainisch/Englisch ist. Zusätzlich
-floors_ru und furniture_ru vollständig auf Russisch: jede Position und
-Anzahl übernehmen, keine deutschen Möbelbezeichnungen stehen lassen;
-nur Marken, Modelle, Eigennamen und Adressen unverändert lassen.
+service und floors immer auf Deutsch (keine kyrillischen Zeichen),
+auch wenn die E-Mail Russisch/Ukrainisch/Englisch ist.
+furniture: NUR eine saubere deutsche Möbelliste, Positionen mit Komma
+getrennt, Anzahl als Zahl vor der Position (z. B. "3 PAX Schränke, Bett,
+Kinderbett, 2 Vitrinenschränke, Couch, Waschmaschine, Umzugskartons,
+Balkonmöbel, Kellerinhalt (5 m²)"). Regeln:
+- Jede Sache GENAU EINMAL, keine Duplikate und keine Übersetzung derselben
+  Sache in einer zweiten Sprache.
+- Zahlen in Worten und Dezimalzahlen sind keine Stückzahlen von Möbeln:
+  "Umzugskartons für 2,5 Personen" wird zu "Umzugskartons" (ohne Zahl),
+  NIEMALS eine Position "Personen". Nur eine ausdrücklich genannte
+  Kartonanzahl übernehmen ("20 Kartons" bleibt "20 Umzugskartons").
+- Balkonmöbel, Kellerinhalt/Kellerabteil und Abstellraum NICHT verlieren,
+  als eigene Position übernehmen.
+- Sachen, die NICHT transportiert werden ("Kühlschrank bleibt",
+  "nicht mitnehmen"), NICHT in furniture aufnehmen, sondern in note
+  als "Nicht transportieren: ..." vermerken.
+- Adressen, Etagen, Aufzug, Datum und Sonderbedingungen gehören in ihre
+  eigenen Felder bzw. note, nicht in die Möbelliste. Keine Fläche/Volumen
+  (m²/m³) als Möbelposition, außer Kellerinhalt mit Fläche.
+furniture_ru: russische Übersetzung derselben Liste NUR als Übersetzung,
+keine zusätzlichen Positionen und keine Wiederholung in note.
+note: interne Zusammenfassung auf Russisch OHNE die Möbelliste zu
+wiederholen (keine Möbelpositionen doppelt), dafür Besonderheiten,
+"Nicht transportieren"-Vermerke und offene Fragen.
+
 portal: erkennbares Portal, z. B. "MyHammer", "CHECK24 Profis",
 "Kleinanzeigen", sonst "E-Mail". portal_url: direkter Link zur Anfrage im
 Portal, wenn in der E-Mail vorhanden, sonst leer.
@@ -197,14 +218,40 @@ genaue Adressen/Etagen, falls Angaben fehlen, Unterschrift mit Firmenname
 Transportgüter, keine Pianotransporte, keine Lagerung anbieten.
 reply_ru: russische Übersetzung von reply_de für den Inhaber, Platzhalter
 {{PREIS}}, {{FIRMA}}, {{TELEFON}} unverändert lassen.
-note: interne Zusammenfassung vollständig auf Russisch; Möbel, Etagen
-und Umfang darin nur auf Russisch, Marken/Modelle/Adressen dürfen bleiben.
+note: interne Zusammenfassung vollständig auf Russisch, ohne die
+Möbelliste zu wiederholen; Marken/Modelle/Adressen dürfen bleiben.
 confidence: GANZE ZAHL von 0 bis 100 (Prozent), NICHT 0-1 und NICHT 0-10.
 Klare Kundenanfrage mit Telefon/Route/Datum: 90-100. Wahrscheinliche
 Anfrage mit fehlenden Angaben: 60-89. Unklar: 40-59. Keine Anfrage
 (Rechnung, Werbung, Newsletter, Systemmail): 0-20 und is_lead=false.
 Antworte NUR mit JSON, ohne Markdown:
 {"is_lead":true,"confidence":90,"name":"","phone":"","email":"","service":"","from_addr":"","to_addr":"","job_date":"","job_time":"","price":"","portal":"","portal_url":"","floors":"","floors_ru":"","furniture":"","furniture_ru":"","volume_m3":0,"rooms":0,"area_m2":0,"distance_km":0,"language":"","reply_de":"","reply_ru":"","note":""}`;
+
+
+// Чистка списка мебели после Gemini (1.7.14): тот же формат, что читает
+// протокол — одна немецкая строка без дублей и мусора «Personen».
+function cleanFurnitureList(raw) {
+  const chunks = String(raw || "")
+    .split(/(?<!\d),|,(?!\d)|[;\n•·]+/)
+    .map((c) => c.trim()).filter(Boolean);
+  const out = [], seen = new Set();
+  for (let c of chunks) {
+    if (/^\d+(?:[.,]\d+)?\s*(personen|person)\b/i.test(c) || /^(personen|person)\b/i.test(c)) continue;
+    if (/(kartons?|kisten)/i.test(c) &&
+        /(für|for)\s+[\d.,]+\s*(personen|person)/i.test(c)) c = "Umzugskartons";
+    else if (/(keller)/i.test(c)) {
+      const area = c.match(/(\d+(?:[.,]\d+)?)\s*(?:m²|m2|qm)/i);
+      c = "Kellerinhalt" + (area ? " (" + area[1].replace(".", ",") + " m²)" : "");
+    } else if (/(balkon|balcony)/i.test(c) && /(möbel|furniture|lounge)/i.test(c)) {
+      c = "Balkonmöbel";
+    }
+    const key = c.toLowerCase().replace(/^\d+(?:[.,]\d+)?\s+/, "");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(c.slice(0, 80));
+  }
+  return out.join(", ").slice(0, 800);
+}
 
 function cleanResult(v) {
   const s = (x, n) => String(x ?? "").trim().slice(0, n);
@@ -247,7 +294,7 @@ function cleanResult(v) {
     portal_url: /^https:\/\//i.test(url) ? url : "",
     floors: de(v.floors, 200),
     floors_ru: s(v.floors_ru, 200),
-    furniture: de(v.furniture, 800),
+    furniture: cleanFurnitureList(de(v.furniture, 800)),
     furniture_ru: s(v.furniture_ru, 1000),
     volume_m3: num(v.volume_m3, 200),
     rooms: num(v.rooms, 20),
@@ -500,7 +547,7 @@ exports.handler = async (event) => {
       x.note,
       x.email ? "Email: " + x.email : "",
       (x.floors_ru || x.floors) ? "Этажи/лифт: " + (x.floors_ru || x.floors) : "",
-      (x.furniture_ru || x.furniture) ? "Мебель/объём: " + (x.furniture_ru || x.furniture) : "",
+      (x.furniture || x.furniture_ru) ? "Мебель/объём: " + (x.furniture || x.furniture_ru) : "",
       x.volume_m3 ? "Объём: ~" + x.volume_m3 + " м³" : "",
       x.rooms ? "Комнат: " + x.rooms : "",
       x.distance_km ? "Расстояние: " + x.distance_km + " км" : "",
