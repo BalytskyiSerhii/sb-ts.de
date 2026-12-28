@@ -115,7 +115,7 @@ function validSignatureImage(s) {
 async function sendPush(tenantId, doc) {
   if (!webpush || !VAPID_PUBLIC || !VAPID_PRIVATE) return;
   const subs = await sbRows(
-    "push_subscriptions?tenant_id=eq." + tenantId + "&select=*").catch(() => []);
+    "push_subscriptions?tenant_id=eq." + tenantId + "&helper_id=is.null&select=*").catch(() => []);
   const payload = JSON.stringify({
     title: "✍️ Клиент подписал: " + doc.number,
     body: [doc.client_name, doc.title].filter(Boolean).join(" · ") +
@@ -189,7 +189,7 @@ exports.handler = async (event) => {
     }
     if (body.consent !== true) {
       return reply(event, 400, { ok: false, error: "consent_required",
-        message_de: "Bitte bestätigen Sie, dass Sie den Vertrag gelesen haben und zustimmen." });
+        message_de: "Bitte bestätigen Sie, dass Sie das Dokument gelesen haben und zustimmen." });
     }
     if (doc.snapshot && doc.snapshot.requires_early_consent &&
         body.early_consent !== true) {
@@ -250,8 +250,41 @@ exports.handler = async (event) => {
         row.status = "signed";
         row.signed_at = signedAt;
       }
-      await sbFetch("protocols?id=eq." + doc.protocol_id,
+      await sbFetch("protocols?id=eq." + doc.protocol_id + "&tenant_id=eq." + doc.tenant_id,
         { method: "PATCH", body: JSON.stringify(row) }).catch(() => {});
+    }
+    // Предложение подписано по ссылке = принято клиентом: подпись и
+    // статус accepted в само предложение, заказ в booked, если дата
+    // есть и он ещё не выполнен/потерян (как подпись на экране).
+    const snap = doc.snapshot || {};
+    if (doc.doc_type === "offer" && snap.offer_id) {
+      await sbFetch(
+        "offers?id=eq." + encodeURIComponent(snap.offer_id) +
+        "&tenant_id=eq." + doc.tenant_id,
+        { method: "PATCH", body: JSON.stringify({
+          signature_client: body.signature_image,
+          signer_name: signerName, signed_at: signedAt, status: "accepted",
+        }) }).catch(() => {});
+      if (doc.lead_id) {
+        await sbFetch(
+          "leads?id=eq." + doc.lead_id + "&tenant_id=eq." + doc.tenant_id +
+          "&status=in.(new,quote_sent,booking_pending)",
+          { method: "PATCH", body: JSON.stringify({ status: "booked" }) }
+        ).catch(() => {});
+      }
+    }
+    // Счёт подписан по ссылке: подпись под счёт, печатается в PDF.
+    // Колонки подписи счёта — миграция 2026-12-27-invoice-client-
+    // signature.sql; без неё PATCH тихо не пройдёт, но подписанный
+    // документ с подписью всё равно сохранён в signed_documents.
+    if (doc.doc_type === "invoice" && snap.invoice_id) {
+      await sbFetch(
+        "invoices?id=eq." + encodeURIComponent(snap.invoice_id) +
+        "&tenant_id=eq." + doc.tenant_id,
+        { method: "PATCH", body: JSON.stringify({
+          signature_client: body.signature_image,
+          signer_name: signerName, signed_at: signedAt,
+        }) }).catch(() => {});
     }
     // Договор подписан — бронь подтверждена клиентом: заказ в booked,
     // если он ещё не выполнен/потерян.
