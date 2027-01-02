@@ -160,6 +160,75 @@ async function handleHelperPayslipNotify(body, headers) {
   return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
 }
 
+// Предложение клиенту на email прямо из трекера (Сергей 2026-12-31):
+// письмо через тот же Resend, что автопочта лидов, PDF Angebot
+// вложен файлом, в тексте краткое вступление и ссылка на подпись.
+// Только для вошедшего пользователя трекера и только своей фирмы:
+// токен проверяем через Supabase Auth, профиль должен принадлежать
+// тенанту из slug — иначе любой мог слать письма от чужой фирмы.
+async function handleOfferEmail(body, headers) {
+  const token = typeof body.access_token === "string" ? body.access_token.trim() : "";
+  const to = String(body.to || "").trim().slice(0, 200);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) {
+    return { statusCode: 400, headers, body: JSON.stringify({ ok: false, error: "bad_email" }) };
+  }
+  if (!RESEND_KEY) {
+    return { statusCode: 503, headers, body: JSON.stringify({ ok: false, error: "resend_not_configured" }) };
+  }
+  const slug = typeof body.tenant_slug === "string" ? body.tenant_slug.trim().toLowerCase().slice(0, 60) : "";
+  const tenant = await getTenant(slug);
+  if (!tenant) return { statusCode: 404, headers, body: JSON.stringify({ ok: false, error: "tenant_not_found" }) };
+  let authed = false;
+  if (token) {
+    try {
+      const ur = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+        headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${token}` },
+      });
+      const user = ur.ok ? await ur.json().catch(() => null) : null;
+      if (user && user.id) {
+        const pr = await sbFetch(`profiles?id=eq.${encodeURIComponent(user.id)}&tenant_id=eq.${tenant.id}&active=eq.true&select=id`);
+        const rows = await pr.json().catch(() => []);
+        authed = Array.isArray(rows) && rows.length > 0;
+      }
+    } catch (e) {}
+  }
+  if (!authed) return { statusCode: 401, headers, body: JSON.stringify({ ok: false, error: "unauthorized" }) };
+  const pdfBase64 = String(body.pdf_base64 || "");
+  // PDF предложения — единицы КБ; 5 МБ base64 с запасом, больше не шлём.
+  if (!pdfBase64 || pdfBase64.length > 5 * 1024 * 1024 ||
+      !/^[A-Za-z0-9+/=\s]+$/.test(pdfBase64)) {
+    return { statusCode: 400, headers, body: JSON.stringify({ ok: false, error: "bad_pdf" }) };
+  }
+  const firm = String(body.firm_name || tenant.name || "S&B Tracker")
+    .replace(/[<>"\r\n]/g, "").slice(0, 80) || "S&B Tracker";
+  const replyTo = String(body.reply_to || "").trim().slice(0, 200);
+  const text = String(body.text || "").slice(0, 4000);
+  const payload = {
+    from: `${firm} <leads@sb-ts.de>`,
+    to: [to],
+    subject: String(body.subject || "Angebot").slice(0, 200),
+    text,
+    html: escHtml(text).replace(/\n/g, "<br>"),
+    attachments: [{
+      filename: String(body.pdf_name || "Angebot.pdf")
+        .replace(/[^\w.\- ]+/g, "").slice(0, 100) || "Angebot.pdf",
+      content: pdfBase64,
+    }],
+  };
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(replyTo)) payload.reply_to = replyTo;
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${RESEND_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    console.error("offer email resend failed", res.status,
+      (await res.text()).slice(0, 300));
+    return { statusCode: 502, headers, body: JSON.stringify({ ok: false, error: "resend_failed" }) };
+  }
+  return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
+}
+
 exports.handler = async (event) => {
   const headers = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
   if (event.httpMethod === "OPTIONS") return { statusCode: 204, headers, body: "" };
@@ -170,7 +239,7 @@ exports.handler = async (event) => {
   } catch {
     return { statusCode: 400, headers, body: "{}" };
   }
-  const kind = body.kind === "chat" ? "chat" : body.kind === "callback" ? "callback" : body.kind === "form" ? "form" : body.kind === "notify" ? "notify" : body.kind === "helper_payslip_notify" ? "helper_payslip_notify" : "calculator";
+  const kind = body.kind === "chat" ? "chat" : body.kind === "callback" ? "callback" : body.kind === "form" ? "form" : body.kind === "notify" ? "notify" : body.kind === "helper_payslip_notify" ? "helper_payslip_notify" : body.kind === "offer_email" ? "offer_email" : "calculator";
   const tenantSlug = typeof body.tenant_slug === "string" ? body.tenant_slug.trim().toLowerCase().slice(0, 60) : "";
   const summary = String(body.summary || "").slice(0, 600);
   if (kind === "helper_payslip_notify") {
@@ -180,12 +249,20 @@ exports.handler = async (event) => {
       return { statusCode: 500, headers, body: "{}" };
     }
   }
+  if (kind === "offer_email") {
+    try { return await handleOfferEmail(body, headers); }
+    catch (e) {
+      console.error("offer email error", e && e.message);
+      return { statusCode: 500, headers, body: JSON.stringify({ ok: false, error: "server" }) };
+    }
+  }
   if (!summary) return { statusCode: 400, headers, body: "{}" };
 
   try {
     const tenant = await getTenant(tenantSlug);
     const tenantId = tenant ? tenant.id : null;
-    if (!tenantId) { console.error("tenant not found"); return { statusCode: 500, headers, body: "{}" }; }
+    // BUG-16: несуществующий slug публичной формы — чистая 404, не 500.
+    if (!tenantId) { return { statusCode: 404, headers, body: JSON.stringify({ ok: false, error: "tenant_not_found" }) }; }
     if (kind === "notify") {
       // Push-уведомление партнёру — только для вошедшего пользователя трекера,
       // иначе любой мог спамить push любому тенанту по slug.
